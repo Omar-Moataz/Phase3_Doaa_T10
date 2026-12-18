@@ -1,7 +1,6 @@
 /* ============================================================
-   SCPMS Modern SaaS View Layer (WebView)
-   Left Sidebar • Pill Sub-Tabs • 1-Click Sample Pills
-   Digital Wallet QR Cards • Animated Gate Barrier • Tests Tab
+   Cairo University FCAI — SCPMS Campus Portal View Layer
+   Matches Modern Cairo University Institutional Aesthetic
    ============================================================ */
 
 class WebView {
@@ -13,14 +12,15 @@ class WebView {
 
         this.currentUser = null;
         this.currentRole = null;
-        this.activeScreen = "login"; // "login" | "portal" | "gateSim" | "tests"
+        this.activeScreen = "login"; // "login" | "portal" | "availability" | "gateSim" | "tests"
+        this.authTab = "sso";        // "sso" | "visitor"
+        this.simMethod = "ANPR";     // "ANPR" | "QR"
         this.activeTab = "overview";
         this.lastGateResult = null;
         this.lastPlateLookup = null;
         this.lastTestReport = null;
 
         this.root = document.getElementById("appRoot");
-        this.sidebar = document.getElementById("sidebar");
         this.toastContainer = document.getElementById("toastContainer");
         this.modalBackdrop = document.getElementById("modalBackdrop");
         this.modalTitle = document.getElementById("modalTitle");
@@ -30,33 +30,28 @@ class WebView {
     }
 
     bindGlobalNav() {
-        const closeMobileDrawer = () => this.sidebar.classList.remove("open");
-
-        document.getElementById("mobileMenuBtn").addEventListener("click", () => {
-            this.sidebar.classList.toggle("open");
-        });
-
         document.getElementById("brandHomeBtn").addEventListener("click", () => {
             this.activeScreen = this.currentUser ? "portal" : "login";
-            closeMobileDrawer();
             this.render();
         });
 
         document.getElementById("navPortalBtn").addEventListener("click", () => {
             this.activeScreen = this.currentUser ? "portal" : "login";
-            closeMobileDrawer();
+            this.render();
+        });
+
+        document.getElementById("navAvailabilityBtn").addEventListener("click", () => {
+            this.activeScreen = "availability";
             this.render();
         });
 
         document.getElementById("navGateSimBtn").addEventListener("click", () => {
             this.activeScreen = "gateSim";
-            closeMobileDrawer();
             this.render();
         });
 
         document.getElementById("navTestsBtn").addEventListener("click", () => {
             this.activeScreen = "tests";
-            closeMobileDrawer();
             this.render();
         });
 
@@ -64,8 +59,7 @@ class WebView {
             this.currentUser = null;
             this.currentRole = null;
             this.activeScreen = "login";
-            closeMobileDrawer();
-            this.showToast("Signed Out", "Returned to the Role Switcher screen.", "success");
+            this.showToast("Signed Out", "Your university session has been closed.", "success");
             this.render();
         });
 
@@ -76,8 +70,7 @@ class WebView {
             this.activeScreen = "login";
             this.lastGateResult = null;
             this.lastPlateLookup = null;
-            closeMobileDrawer();
-            this.showToast("Demo Data Reset", "Zones, permits, vehicles, citations, and logs restored to clean defaults.", "success");
+            this.showToast("Demo Data Restored", "All zones, vehicles, permits, citations, and logs reset to default values.", "success");
             this.render();
         });
 
@@ -87,7 +80,7 @@ class WebView {
         });
     }
 
-    /* --- Formatting & UI Helpers --- */
+    /* --- Formatting & Shared Visual Snippets --- */
     esc(str) {
         return String(str ?? "")
             .replace(/&/g, "&amp;")
@@ -104,24 +97,43 @@ class WebView {
         return `${z.zoneName} (${z.getAvailableSpaces()} / ${z.totalCapacity} free)`;
     }
 
-    badgeFor(status) {
-        const s = String(status || "").toLowerCase();
-        if (["active", "approved", "paid", "manual override approved", "waived", "pass"].includes(s)) {
-            return `<span class="badge badge-emerald">${this.esc(status)}</span>`;
-        }
-        if (["pending", "under review", "pending payment", "pending eligibility", "under appeal", "pending guard review", "partially refunded"].includes(s)) {
-            return `<span class="badge badge-amber">${this.esc(status)}</span>`;
-        }
-        if (["rejected", "expired", "denied", "failed", "issued (unpaid)", "ineligible", "manual override denied", "fail"].includes(s)) {
-            return `<span class="badge badge-rose">${this.esc(status)}</span>`;
-        }
-        if (["reduced", "refunded"].includes(s)) {
-            return `<span class="badge badge-violet">${this.esc(status)}</span>`;
-        }
-        return `<span class="badge badge-slate">${this.esc(status)}</span>`;
+    plateChip(plate) {
+        return `<span class="plate-chip">${this.esc(plate || "—")}</span>`;
     }
 
-    renderQrSvg(codeText, size = 104) {
+    domeWatermarkSvg() {
+        return `
+            <svg class="hero-watermark" viewBox="0 0 120 120" fill="none" aria-hidden="true">
+                <path d="M60 14V26" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+                <path d="M26 56C26 36 41 24 60 24C79 24 94 36 94 56" stroke="#ffffff" stroke-width="4"/>
+                <line x1="18" y1="58" x2="102" y2="58" stroke="#ffffff" stroke-width="4" stroke-linecap="round"/>
+                <rect x="28" y="64" width="8" height="32" rx="2" fill="#ffffff"/>
+                <rect x="46" y="64" width="8" height="32" rx="2" fill="#ffffff"/>
+                <rect x="66" y="64" width="8" height="32" rx="2" fill="#ffffff"/>
+                <rect x="84" y="64" width="8" height="32" rx="2" fill="#ffffff"/>
+                <line x1="14" y1="102" x2="106" y2="102" stroke="#ffffff" stroke-width="5" stroke-linecap="round"/>
+            </svg>
+        `;
+    }
+
+    statusTag(status) {
+        const s = String(status || "").toLowerCase();
+        if (["active", "approved", "paid", "manual override approved", "waived", "pass", "online", "available"].includes(s)) {
+            return `<span class="status-tag tag-ok">${this.esc(status)}</span>`;
+        }
+        if (["pending", "under review", "pending payment", "pending eligibility", "under appeal", "pending guard review", "partially refunded", "nearly full"].includes(s)) {
+            return `<span class="status-tag tag-warn">${this.esc(status)}</span>`;
+        }
+        if (["rejected", "expired", "denied", "failed", "issued (unpaid)", "ineligible", "manual override denied", "fail", "inactive", "offline", "full"].includes(s)) {
+            return `<span class="status-tag tag-err">${this.esc(status)}</span>`;
+        }
+        if (["reduced", "refunded", "faculty-only"].includes(s)) {
+            return `<span class="status-tag tag-info">${this.esc(status)}</span>`;
+        }
+        return `<span class="status-tag tag-neutral">${this.esc(status)}</span>`;
+    }
+
+    renderQrSvg(codeText, size = 96) {
         const dim = 21;
         let hash = 2166136261;
         for (let i = 0; i < codeText.length; i++) {
@@ -148,7 +160,7 @@ class WebView {
                 let dark = false;
                 if (finder !== null) dark = finder;
                 else dark = ((Math.imul(hash ^ (r * 31 + c * 17), 2654435761) >>> 28) & 1) === 1;
-                if (dark) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#0f172a"/>`;
+                if (dark) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#0d203d"/>`;
             }
         }
         return `<svg viewBox="0 0 ${dim} ${dim}" width="${size}" height="${size}" aria-label="QR ${this.esc(codeText)}"><rect width="${dim}" height="${dim}" fill="#ffffff"/>${rects}</svg>`;
@@ -159,14 +171,14 @@ class WebView {
         el.className = `toast ${kind}`;
         el.innerHTML = `<div class="toast-title">${this.esc(title)}</div><div>${this.esc(message)}</div>`;
         this.toastContainer.appendChild(el);
-        setTimeout(() => el.remove(), 4600);
+        setTimeout(() => el.remove(), 4500);
     }
 
-    handleResult(res, successTitle = "Success") {
+    handleResult(res, successTitle = "Completed") {
         if (res.ok) this.showToast(successTitle, res.message, "success");
-        else this.showToast("Action Blocked", res.message, "error");
+        else this.showToast("Notice", res.message, "error");
         if (res.notification) {
-            this.showToast(`Simulated Email/SMS → ${res.notification.recipient}`, res.notification.text, "notify");
+            this.showToast(`University Notice → ${res.notification.recipient}`, res.notification.text, "notify");
         }
     }
 
@@ -182,13 +194,28 @@ class WebView {
         this.modalBody.innerHTML = "";
     }
 
-    updateSidebar() {
+    shortRoleLabel(role) {
+        const map = {
+            ParkingAdministrator: "admin",
+            FinanceStaff: "finance",
+            EnforcementOfficer: "officer",
+            SecuritySupervisor: "supervisor",
+            Staff: "staff",
+            Student: "student",
+            Visitor: "visitor"
+        };
+        return map[role] || String(role || "").toLowerCase();
+    }
+
+    updateHeader() {
         const portalBtn = document.getElementById("navPortalBtn");
+        const availBtn = document.getElementById("navAvailabilityBtn");
         const gateBtn = document.getElementById("navGateSimBtn");
         const testsBtn = document.getElementById("navTestsBtn");
         const portalLabel = document.getElementById("navPortalLabel");
 
         portalBtn.classList.toggle("active", this.activeScreen === "login" || this.activeScreen === "portal");
+        availBtn.classList.toggle("active", this.activeScreen === "availability");
         gateBtn.classList.toggle("active", this.activeScreen === "gateSim");
         testsBtn.classList.toggle("active", this.activeScreen === "tests");
 
@@ -197,85 +224,95 @@ class WebView {
         flaggedPill.textContent = String(flaggedCount);
         flaggedPill.classList.toggle("hidden", flaggedCount === 0);
 
-        const userCard = document.getElementById("sidebarUserCard");
-        const logoutBtn = document.getElementById("navLogoutBtn");
+        const acctBar = document.getElementById("headerAccountBar");
         if (this.currentUser) {
-            portalLabel.textContent = "My Dashboard";
-            userCard.classList.remove("hidden");
-            logoutBtn.classList.remove("hidden");
-            document.getElementById("sidebarUserName").textContent = this.currentUser.fullName;
-            document.getElementById("sidebarUserRole").textContent = this.currentRole;
-            const initials = this.currentUser.fullName.split(" ").map((w) => w[0]).slice(0, 2).join("").toUpperCase();
-            document.getElementById("sidebarUserInitials").textContent = initials;
+            portalLabel.textContent = "Dashboard";
+            acctBar.classList.remove("hidden");
+            document.getElementById("headerUserPillText").textContent = `${this.currentUser.fullName} (${this.shortRoleLabel(this.currentRole)})`;
         } else {
-            portalLabel.textContent = "Role Switcher";
-            userCard.classList.add("hidden");
-            logoutBtn.classList.add("hidden");
+            portalLabel.textContent = "Login";
+            acctBar.classList.add("hidden");
         }
     }
 
     render() {
         this.store.refreshPermitExpirations();
-        this.updateSidebar();
+        this.updateHeader();
 
-        if (this.activeScreen === "gateSim") this.renderGateSimulator();
+        if (this.activeScreen === "availability") this.renderAvailabilityPage();
+        else if (this.activeScreen === "gateSim") this.renderGateSimulator();
         else if (this.activeScreen === "tests") this.renderAutomatedTestsTab();
         else if (!this.currentUser || this.activeScreen === "login") this.renderLoginScreen();
         else this.renderRolePortal();
     }
 
-    renderZonesGridHtml() {
+    /* --- Shared Live Campus Parking Availability Panel (Screenshot 2) --- */
+    renderLiveAvailabilityPanel() {
         return `
-            <div class="grid-3" style="margin-bottom:20px;">
-                ${this.store.zones.map((z) => {
-                    const free = z.getAvailableSpaces();
-                    const pct = z.totalCapacity > 0 ? Math.round((z.currentOccupancy / z.totalCapacity) * 100) : 0;
-                    const fillClass = free === 0 ? "full" : (pct >= 80 ? "warn" : "");
-                    return `
-                        <div class="zone-card">
-                            <div class="zone-head">
-                                <div>
-                                    <div class="zone-name">${this.esc(z.zoneName)}</div>
-                                    <div style="margin-top:5px; display:flex; gap:6px; flex-wrap:wrap;">
-                                        <span class="badge badge-slate">${this.esc(z.zoneId)}</span>
-                                        ${z.isFacultyOnly ? '<span class="badge badge-violet">Faculty-Only</span>' : '<span class="badge badge-blue">General Access</span>'}
-                                        ${free === 0 ? '<span class="badge badge-rose">Full</span>' : ""}
-                                    </div>
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Live Campus Parking Availability</div>
+                    <span class="live-feed-pill"><span class="live-dot"></span> GATE COUNTER FEED</span>
+                </div>
+                <div class="grid-3">
+                    ${this.store.zones.map((z, idx) => {
+                        const free = z.getAvailableSpaces();
+                        const pct = z.totalCapacity > 0 ? Math.round((z.currentOccupancy / z.totalCapacity) * 100) : 0;
+                        const statusText = free === 0 ? "FULL" : (pct >= 85 ? "NEARLY FULL" : "AVAILABLE");
+                        const fillClass = free === 0 ? "full" : "";
+                        return `
+                            <div class="zone-card" style="animation-delay:${idx * 65}ms;">
+                                <div class="zone-card-title">${this.esc(z.zoneName)}</div>
+                                <div class="zone-card-metric">
+                                    <span class="zone-free-num">${free}</span>
+                                    <span class="zone-cap-label">/ ${z.totalCapacity} free</span>
                                 </div>
-                                <div class="zone-free-num">${free} <span>/ ${z.totalCapacity} free</span></div>
+                                <div class="zone-bar-track">
+                                    <div class="zone-bar-fill ${fillClass}" style="width:${Math.min(100, pct)}%;"></div>
+                                </div>
+                                <div class="zone-badges">
+                                    ${this.statusTag(statusText)}
+                                    ${z.isFacultyOnly ? '<span class="status-tag tag-info">FACULTY-ONLY</span>' : ""}
+                                </div>
                             </div>
-                            <div class="progress-track">
-                                <div class="progress-fill ${fillClass}" style="width:${Math.min(100, pct)}%;"></div>
-                            </div>
-                            <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:#64748b;">
-                                <span>Occupied: ${z.currentOccupancy}</span>
-                                <span>${pct}% full</span>
-                            </div>
-                        </div>
-                    `;
-                }).join("")}
+                        `;
+                    }).join("")}
+                </div>
             </div>
         `;
     }
 
-    renderWalletCardHtml(pass, subtitleLabel, accessBadge) {
-        const plate = pass.getAuthorizedPlate();
+    renderAuthHero(user, roleLabel, quickButtonsHtml = "") {
         return `
-            <div class="wallet-card">
-                <div class="wallet-top">
-                    <div>
-                        <div class="wallet-top-title">${this.esc(subtitleLabel)} • ${this.esc(pass.passId)}</div>
-                        <div class="wallet-top-sub">Cairo University Digital Parking Pass</div>
-                    </div>
-                    ${this.badgeFor(pass.status)}
+            <div class="hero-card">
+                <div class="hero-content">
+                    <div class="hero-eyebrow"><span class="live-dot"></span> CAIRO UNIVERSITY &bull; AUTHENTICATED SESSION</div>
+                    <h1 class="hero-title">Welcome, ${this.esc(user.fullName)}</h1>
+                    <p class="hero-subtitle">Role: <strong>${this.esc(roleLabel.toUpperCase())}</strong> &bull; Email: ${this.esc(user.email)}</p>
+                    ${quickButtonsHtml ? `<div class="hero-actions">${quickButtonsHtml}</div>` : ""}
                 </div>
-                <div class="wallet-body">
-                    <div class="wallet-qr">${this.renderQrSvg(pass.qrCode, 100)}</div>
-                    <div class="wallet-info">
-                        <div class="wallet-plate">${this.esc(plate)}</div>
-                        <div>${accessBadge}</div>
-                        <div style="font-size:0.82rem; color:#475569;">Valid: <strong>${this.esc(pass.validFrom)}</strong> to <strong>${this.esc(pass.validUntil)}</strong></div>
-                        <div class="wallet-qr-token">Token: ${this.esc(pass.qrCode)}</div>
+                ${this.domeWatermarkSvg()}
+            </div>
+        `;
+    }
+
+    renderOfficialPermitCard(pass, titleText, zoneAccessText) {
+        return `
+            <div class="permit-id-card">
+                <div class="permit-id-head">
+                    <div>
+                        <div class="permit-id-org">Cairo University &bull; Official Digital Pass</div>
+                        <div class="permit-id-title">${this.esc(titleText)} (${this.esc(pass.passId)})</div>
+                    </div>
+                    ${this.statusTag(pass.status)}
+                </div>
+                <div class="permit-id-body">
+                    <div class="permit-qr-frame">${this.renderQrSvg(pass.qrCode, 94)}</div>
+                    <div style="flex:1; min-width:170px;">
+                        <div style="margin-bottom:8px;">${this.plateChip(pass.getAuthorizedPlate())}</div>
+                        <div style="font-size:0.84rem; color:#0f1f38; font-weight:700;">${this.esc(zoneAccessText)}</div>
+                        <div style="font-size:0.8rem; color:#64748b; margin-top:4px;">Valid: <strong>${this.esc(pass.validFrom)}</strong> &rarr; <strong>${this.esc(pass.validUntil)}</strong></div>
+                        <div style="font-family:var(--font-mono); font-size:0.74rem; color:#64748b; margin-top:5px;">QR Token: ${this.esc(pass.qrCode)}</div>
                     </div>
                 </div>
             </div>
@@ -283,187 +320,134 @@ class WebView {
     }
 
     /* ============================================================
-       1. LOGIN & ROLE SWITCHER SCREEN
+       1. LOGIN SCREEN (MATCHING SCREENSHOT 1)
        ============================================================ */
     renderLoginScreen() {
-        const roles = [
-            {
-                badge: "Student • S1",
-                name: "Ahmed Ali",
-                desc: "Register personal vehicles, apply for semester/annual permits, view digital QR passes, and manage fines or appeals.",
-                cred: "stu101",
-                btnLabel: "Sign In as Student",
-                btnClass: "btn-primary",
-                iconClass: "role-icon-blue",
-                actionAttr: `data-sso-login="stu101"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10v6M2 10l10-5 10 5-10 5z"/><path d="M6 12v5c3 3 9 3 12 0v-5"/></svg>`
-            },
-            {
-                badge: "Staff / Host • S2 & S8",
-                name: "Dr. Mona Hassan",
-                desc: "Access faculty-only parking permits, renew expired passes, update vehicle records, and pre-register official campus visitors.",
-                cred: "stf201",
-                btnLabel: "Sign In as Staff",
-                btnClass: "btn-primary",
-                iconClass: "role-icon-blue",
-                actionAttr: `data-sso-login="stf201"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="7" width="20" height="14" rx="2"/><path d="M16 7V5a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2"/></svg>`
-            },
-            {
-                badge: "Visitor • S3",
-                name: "Khaled Guest",
-                desc: "Enter the temporary Guest Portal with a one-time link token to pay for a short-term pass and receive an instant QR code.",
-                cred: "VIS-TOKEN-01",
-                btnLabel: "Sign In as Visitor",
-                btnClass: "btn-dark",
-                iconClass: "role-icon-violet",
-                actionAttr: `data-visitor-login="VIS-TOKEN-01"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>`
-            },
-            {
-                badge: "Officer / Guard • S4",
-                name: "Officer Tarek",
-                desc: "Look up parked plates, issue digital citations with photographic evidence, and approve flagged low-confidence gate reads.",
-                cred: "off301",
-                btnLabel: "Sign In as Officer",
-                btnClass: "btn-warning",
-                iconClass: "role-icon-amber",
-                actionAttr: `data-sso-login="off301"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>`
-            },
-            {
-                badge: "Supervisor • S7",
-                name: "Supervisor Hany",
-                desc: "Review driver violation appeals and uphold, reduce, or waive fines with mandatory written justification.",
-                cred: "sup401",
-                btnLabel: "Sign In as Supervisor",
-                btnClass: "btn-success",
-                iconClass: "role-icon-emerald",
-                actionAttr: `data-sso-login="sup401"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l7 4v5c0 5-3.5 7.5-7 9-3.5-1.5-7-4-7-9V7l7-4z"/><path d="M9 12l2 2 4-4"/></svg>`
-            },
-            {
-                badge: "Administrator • S5",
-                name: "Admin Sara",
-                desc: "Approve vehicle registrations, configure zone capacities, fees, fine rates, ANPR threshold, and view occupancy reports.",
-                cred: "adm501",
-                btnLabel: "Sign In as Admin",
-                btnClass: "btn-dark",
-                iconClass: "role-icon-slate",
-                actionAttr: `data-sso-login="adm501"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>`
-            },
-            {
-                badge: "Finance Staff • S6",
-                name: "Nadia Finance",
-                desc: "Audit payment transaction logs, process full or partial refunds on appealed citations, and view revenue summaries.",
-                cred: "fin601",
-                btnLabel: "Sign In as Finance Staff",
-                btnClass: "btn-success",
-                iconClass: "role-icon-emerald",
-                actionAttr: `data-sso-login="fin601"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>`
-            },
-            {
-                badge: "Inactive Demo • AT-02",
-                name: "Omar Graduated",
-                desc: "Graduated student marked inactive in SIS/HR—click to test automated FR01 / AT-02 access denial.",
-                cred: "stu999",
-                btnLabel: "Test Inactive Denial",
-                btnClass: "btn-danger",
-                iconClass: "role-icon-rose",
-                actionAttr: `data-sso-login="stu999"`,
-                icon: `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/></svg>`
-            }
+        const ssoAccounts = [
+            { name: "Admin Sara", role: "ADMIN", sso: "adm501", active: true, letter: "A", av: "av-admin" },
+            { name: "Nadia Finance", role: "FINANCE", sso: "fin601", active: true, letter: "$", av: "av-finance" },
+            { name: "Officer Tarek", role: "OFFICER", sso: "off301", active: true, letter: "G", av: "av-officer" },
+            { name: "Dr. Mona Hassan", role: "STAFF", sso: "stf201", active: true, letter: "F", av: "av-staff" },
+            { name: "Ahmed Ali", role: "STUDENT", sso: "stu101", active: true, letter: "S", av: "av-student" },
+            { name: "Omar Graduated", role: "STUDENT", sso: "stu999", active: false, letter: "S", av: "av-student" },
+            { name: "Supervisor Hany", role: "SUPERVISOR", sso: "sup401", active: true, letter: "R", av: "av-supervisor" }
         ];
 
+        // Sync active flags with live SIS/HR state
+        ssoAccounts.forEach((acc) => {
+            const member = this.store.findMemberBySsoId(acc.sso);
+            if (member) acc.active = member.isActive;
+        });
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Campus Parking &amp; Permit Portal</h1>
-                    <p class="page-subtitle">Choose a role below to explore its dashboard, launch the ANPR Gate Simulator, or run the 7 automated acceptance tests.</p>
+            <div class="hero-card">
+                <div class="hero-content">
+                    <div class="hero-eyebrow"><span class="live-dot"></span> CAIRO UNIVERSITY &bull; CAMPUS ACCESS &amp; MOBILITY</div>
+                    <h1 class="hero-title">Smart Campus Parking &amp; Permit Portal</h1>
+                    <p class="hero-subtitle">Centralized vehicle permits, automated ANPR &amp; QR gate control, live zone capacity, digital citations, and guest passes &mdash; authenticated via University Single Sign-On.</p>
                 </div>
-                <div class="btn-group">
-                    <button class="btn btn-secondary" id="quickGateBtn" type="button">Open Gate Simulator</button>
-                    <button class="btn btn-primary" id="quickTestsBtn" type="button">Run Automated Tests</button>
-                </div>
+                ${this.domeWatermarkSvg()}
             </div>
 
-            ${this.renderZonesGridHtml()}
-
-            <div class="card">
-                <div class="card-header">
-                    <div>
-                        <div class="card-title">Quick Role Switcher (Demo Accounts)</div>
-                        <div class="card-desc">Pre-seeded accounts synchronized with the C++ console prototype</div>
-                    </div>
-                </div>
-                <div class="grid-4">
-                    ${roles.map((r) => `
-                        <div class="role-card">
-                            <div>
-                                <div class="role-icon-box ${r.iconClass}">${r.icon}</div>
-                                <div style="margin-bottom:6px;"><span class="badge badge-slate">${r.badge}</span></div>
-                                <h3>${r.name}</h3>
-                                <p>${r.desc}</p>
-                            </div>
-                            <div>
-                                <div style="margin-bottom:10px;"><span class="code-chip">${r.cred}</span></div>
-                                <button class="btn ${r.btnClass}" style="width:100%;" type="button" ${r.actionAttr}>${r.btnLabel}</button>
-                            </div>
-                        </div>
-                    `).join("")}
-                </div>
+            <div class="segmented-tabs">
+                <button class="seg-btn ${this.authTab === "sso" ? "active" : ""}" id="authTabSso" type="button">University SSO Directory</button>
+                <button class="seg-btn ${this.authTab === "visitor" ? "active" : ""}" id="authTabVisitor" type="button">Visitor Guest Portal</button>
             </div>
 
-            <div class="grid-2">
-                <div class="card">
-                    <div class="card-header">
-                        <div>
-                            <div class="card-title">University SSO Sign-In (FR01 / UC01)</div>
-                            <div class="card-desc">Authenticate active students, faculty, and campus operations staff</div>
-                        </div>
-                    </div>
-                    <form id="manualSsoForm">
-                        <div class="form-group">
-                            <label for="ssoInput">University SSO ID</label>
-                            <input class="form-control" id="ssoInput" placeholder="Enter SSO ID (e.g., stu101)" required>
-                            <div class="sample-row">
-                                <span class="sample-label">Try sample:</span>
-                                <button type="button" class="sample-pill" data-fill-target="ssoInput" data-fill-val="stu101">Student: stu101</button>
-                                <button type="button" class="sample-pill" data-fill-target="ssoInput" data-fill-val="stf201">Staff: stf201</button>
-                                <button type="button" class="sample-pill pill-rose" data-fill-target="ssoInput" data-fill-val="stu999">Inactive: stu999</button>
+            ${this.authTab === "sso" ? `
+                <div class="panel">
+                    <div class="panel-title">University Single Sign-On (Mock SSO / SIS-HR)</div>
+                    <div class="panel-desc">Zero local passwords are stored in SCPMS (NFR5). Select any seeded university role below to sign in, or test inactive account denial with <span class="code-chip">stu999</span>.</div>
+
+                    <div class="sso-grid">
+                        ${ssoAccounts.map((acc, idx) => `
+                            <div class="sso-card ${acc.active ? "" : "inactive-card"}" style="animation-delay:${idx * 45}ms;">
+                                <div class="sso-card-top">
+                                    <div class="sso-card-left">
+                                        <div class="sso-avatar ${acc.av}">${acc.letter}</div>
+                                        <div>
+                                            <div class="sso-name">${this.esc(acc.name)}</div>
+                                            <div class="sso-meta">
+                                                <span>SSO: <strong>${this.esc(acc.sso)}</strong> &bull;</span>
+                                                ${acc.active ? '<span class="status-tag tag-ok">ACTIVE</span>' : '<span class="status-tag tag-err">INACTIVE</span>'}
+                                            </div>
+                                        </div>
+                                    </div>
+                                    <span class="role-chip">${acc.role}</span>
+                                </div>
+                                <button class="btn btn-primary btn-full" type="button" data-sso-login="${acc.sso}">Sign in via SSO</button>
                             </div>
+                        `).join("")}
+                    </div>
+
+                    <form id="manualSsoForm" style="margin-top:22px; padding-top:18px; border-top:1px solid var(--border); display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap;">
+                        <div class="form-group" style="flex:1; min-width:240px; margin-bottom:0;">
+                            <label for="ssoInput">Or enter a University SSO ID manually</label>
+                            <input class="form-control" id="ssoInput" placeholder="e.g., stu101, stf201, adm501, stu999" required>
                         </div>
-                        <button class="btn btn-primary" type="submit">Authenticate via SSO</button>
+                        <button class="btn btn-secondary" type="submit">Authenticate SSO</button>
                     </form>
                 </div>
+            ` : `
+                <div class="panel">
+                    <div class="panel-title">Visitor Guest Portal (One-Time Link Token)</div>
+                    <div class="panel-desc">External visitors access temporary campus passes via a secure time-limited SMS/email token without needing a University SSO account (FR01 / FR03).</div>
 
-                <div class="card">
-                    <div class="card-header">
-                        <div>
-                            <div class="card-title">Visitor One-Time Link Access (FR01 / AT-03)</div>
-                            <div class="card-desc">External visitors access the guest portal with an SMS/Email token</div>
+                    <div class="sso-grid" style="margin-bottom:20px;">
+                        <div class="sso-card">
+                            <div class="sso-card-top">
+                                <div class="sso-card-left">
+                                    <div class="sso-avatar av-visitor">V</div>
+                                    <div>
+                                        <div class="sso-name">Khaled Guest</div>
+                                        <div class="sso-meta">
+                                            <span>Token: <strong>VIS-TOKEN-01</strong> &bull;</span>
+                                            <span class="status-tag tag-ok">ACTIVE</span>
+                                        </div>
+                                    </div>
+                                </div>
+                                <span class="role-chip">VISITOR</span>
+                            </div>
+                            <button class="btn btn-primary btn-full" type="button" data-visitor-login="VIS-TOKEN-01">Open Visitor Portal</button>
                         </div>
                     </div>
-                    <form id="manualVisitorForm">
+
+                    <form id="manualVisitorForm" style="padding-top:18px; border-top:1px solid var(--border); max-width:520px;">
                         <div class="form-group">
-                            <label for="visitorTokenInput">One-Time Token</label>
-                            <input class="form-control" id="visitorTokenInput" placeholder="Enter one-time token" required>
+                            <label for="visitorTokenInput">One-Time SMS / Email Access Token</label>
+                            <input class="form-control" id="visitorTokenInput" placeholder="Enter temporary visitor token (e.g., VIS-TOKEN-01)" required>
                             <div class="sample-row">
                                 <span class="sample-label">Try sample:</span>
                                 <button type="button" class="sample-pill" data-fill-target="visitorTokenInput" data-fill-val="VIS-TOKEN-01">Valid: VIS-TOKEN-01</button>
-                                <button type="button" class="sample-pill pill-rose" data-fill-target="visitorTokenInput" data-fill-val="EXPIRED-999">Invalid: EXPIRED-999</button>
+                                <button type="button" class="sample-pill" data-fill-target="visitorTokenInput" data-fill-val="EXPIRED-999">Invalid: EXPIRED-999</button>
                             </div>
                         </div>
-                        <button class="btn btn-dark" type="submit">Verify Visitor Token</button>
+                        <button class="btn btn-primary" type="submit">Verify Token &amp; Continue</button>
                     </form>
                 </div>
-            </div>
+            `}
         `;
 
-        document.getElementById("quickGateBtn").addEventListener("click", () => { this.activeScreen = "gateSim"; this.render(); });
-        document.getElementById("quickTestsBtn").addEventListener("click", () => { this.activeScreen = "tests"; this.render(); });
+        document.getElementById("authTabSso").addEventListener("click", () => { this.authTab = "sso"; this.render(); });
+        document.getElementById("authTabVisitor").addEventListener("click", () => { this.authTab = "visitor"; this.render(); });
+
+        this.bindSampleFillPills();
+
+        const ssoForm = document.getElementById("manualSsoForm");
+        if (ssoForm) {
+            ssoForm.addEventListener("submit", (e) => {
+                e.preventDefault();
+                this.performSsoLogin(document.getElementById("ssoInput").value);
+            });
+        }
+
+        const visForm = document.getElementById("manualVisitorForm");
+        if (visForm) {
+            visForm.addEventListener("submit", (e) => {
+                e.preventDefault();
+                this.performVisitorLogin(document.getElementById("visitorTokenInput").value);
+            });
+        }
 
         this.root.querySelectorAll("[data-sso-login]").forEach((btn) => {
             btn.addEventListener("click", () => this.performSsoLogin(btn.dataset.ssoLogin));
@@ -471,21 +455,11 @@ class WebView {
         this.root.querySelectorAll("[data-visitor-login]").forEach((btn) => {
             btn.addEventListener("click", () => this.performVisitorLogin(btn.dataset.visitorLogin));
         });
-        this.bindSampleFillPills();
-
-        document.getElementById("manualSsoForm").addEventListener("submit", (e) => {
-            e.preventDefault();
-            this.performSsoLogin(document.getElementById("ssoInput").value);
-        });
-        document.getElementById("manualVisitorForm").addEventListener("submit", (e) => {
-            e.preventDefault();
-            this.performVisitorLogin(document.getElementById("visitorTokenInput").value);
-        });
     }
 
     performSsoLogin(ssoId) {
         const res = this.permitCtrl.loginSso(ssoId);
-        this.handleResult(res, "SSO Login");
+        this.handleResult(res, "University SSO");
         if (res.ok) {
             this.currentUser = res.user;
             this.currentRole = res.roleType;
@@ -497,7 +471,7 @@ class WebView {
 
     performVisitorLogin(token) {
         const res = this.permitCtrl.loginVisitorToken(token);
-        this.handleResult(res, "Visitor Access");
+        this.handleResult(res, "Visitor Portal");
         if (res.ok) {
             this.currentUser = res.user;
             this.currentRole = "Visitor";
@@ -516,154 +490,187 @@ class WebView {
     }
 
     /* ============================================================
-       2. INTERACTIVE ANPR & QR GATE SIMULATOR (UC08 / UC09)
+       2. STANDALONE LIVE AVAILABILITY PAGE
+       ============================================================ */
+    renderAvailabilityPage() {
+        const totalCap = this.store.zones.reduce((s, z) => s + z.totalCapacity, 0);
+        const totalOcc = this.store.zones.reduce((s, z) => s + z.currentOccupancy, 0);
+        const totalFree = totalCap - totalOcc;
+
+        this.root.innerHTML = `
+            <div class="hero-card">
+                <div class="hero-content">
+                    <div class="hero-eyebrow"><span class="live-dot"></span> CAIRO UNIVERSITY &bull; REAL-TIME OCCUPANCY FEED (FR04)</div>
+                    <h1 class="hero-title">Live Campus Parking Availability</h1>
+                    <p class="hero-subtitle">Real-time zone counts updated automatically by ANPR &amp; QR entry-minus-exit barrier gate counters across campus.</p>
+                </div>
+                ${this.domeWatermarkSvg()}
+            </div>
+
+            <div class="grid-3" style="margin-bottom:20px;">
+                <div class="kpi-box"><div class="kpi-label">Total Campus Spaces</div><div class="kpi-val">${totalCap}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Currently Available</div><div class="kpi-val" style="color:#146c43;">${totalFree}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Campus Utilization</div><div class="kpi-val">${totalCap ? ((totalOcc / totalCap) * 100).toFixed(1) : 0}%</div></div>
+            </div>
+
+            ${this.renderLiveAvailabilityPanel()}
+        `;
+    }
+
+    /* ============================================================
+       3. GATES & LOGS / ANPR & QR SIMULATOR (MATCHING SCREENSHOT 3)
        ============================================================ */
     renderGateSimulator() {
         const res = this.lastGateResult;
-        const sceneClass = res ? (res.outcome === "approved" ? "open" : res.outcome === "flagged" ? "flagged" : "") : "";
+        const sceneClass = res ? (res.outcome === "approved" ? "open" : res.outcome === "flagged" ? "flagged" : "denied") : "";
         const bannerClass = res ? res.outcome : "";
-        const bannerText = res ? res.message : "Select a gate, enter a plate or QR code, adjust ANPR confidence, and trigger the barrier.";
-        const carPlate = res && res.plate ? res.plate : "WAITING";
+        const bannerText = res ? res.message : "Standby: Select a gate, enter a plate or QR token, set ANPR confidence, and simulate a gate event.";
+        const carPlate = res && res.plate ? res.plate : "STANDBY";
         const thresh = this.store.policies.anprConfidenceThreshold;
 
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">ANPR &amp; QR Gate Hardware Simulator</h1>
-                    <p class="page-subtitle">Simulate vehicle entry/exit (UC08) and low-confidence Gate Guard routing (UC09) with real-time zone occupancy updates.</p>
-                </div>
-                <span class="badge badge-blue">ANPR Confidence Threshold: ${thresh}%</span>
-            </div>
-
             <div class="grid-2" style="align-items:start;">
-                <div class="card">
-                    <div class="card-header">
-                        <div>
-                            <div class="card-title">Gate Scanner Controls</div>
-                            <div class="card-desc">Test valid permits, unregistered plates, or low-confidence OCR reads</div>
-                        </div>
+                <!-- Left Column: ANPR / QR Gate Simulator (UC08) -->
+                <div class="panel">
+                    <div class="panel-title" style="margin-bottom:14px;">ANPR / QR Gate Simulator (UC08)</div>
+
+                    <div class="segmented-tabs" style="margin-bottom:16px;">
+                        <button type="button" class="seg-btn ${this.simMethod === "ANPR" ? "active" : ""}" id="segAnprBtn">ANPR Plate Camera (X2)</button>
+                        <button type="button" class="seg-btn ${this.simMethod === "QR" ? "active" : ""}" id="segQrBtn">QR Code Scanner</button>
                     </div>
+
                     <form id="gateSimForm">
                         <div class="form-row">
                             <div class="form-group">
-                                <label for="simGateId">Campus Gate &amp; Zone</label>
+                                <label for="simGateId">Gate</label>
                                 <select class="form-control" id="simGateId">
                                     ${this.store.gates.map((g) => {
                                         const z = this.store.findZoneById(g.zoneId);
-                                        const label = z ? `${g.gateId} — ${z.zoneName} (${g.direction})` : g.gateId;
+                                        const label = z ? `${g.gateId} — ${z.zoneName} (${g.direction.toLowerCase()})` : g.gateId;
                                         return `<option value="${g.gateId}">${this.esc(label)}${g.isOnline ? "" : " [OFFLINE]"}</option>`;
                                     }).join("")}
                                 </select>
                             </div>
                             <div class="form-group">
-                                <label for="simDirection">Gate Direction</label>
+                                <label for="simDirection">Direction</label>
                                 <select class="form-control" id="simDirection">
-                                    <option value="Entry">Entry (-1 free space)</option>
-                                    <option value="Exit">Exit (+1 free space)</option>
+                                    <option value="Entry">Entry (-1 free)</option>
+                                    <option value="Exit">Exit (+1 free)</option>
                                 </select>
                             </div>
                         </div>
 
-                        <div class="form-group">
-                            <label for="simMethod">Verification Method</label>
-                            <select class="form-control" id="simMethod">
-                                <option value="ANPR">ANPR Camera Plate Recognition (X2)</option>
-                                <option value="QR">Digital Permit / Visitor QR Scan</option>
-                            </select>
-                        </div>
-
-                        <div id="anprControls">
+                        ${this.simMethod === "ANPR" ? `
                             <div class="form-group">
-                                <label for="simPlate">Vehicle License Plate</label>
-                                <input class="form-control" id="simPlate" value="ABC123" placeholder="Enter plate (e.g., ABC123)">
+                                <label for="simPlate">License Plate Read</label>
+                                <input class="form-control" id="simPlate" value="ABC123" placeholder="e.g., ABC123">
                                 <div class="sample-row">
                                     <span class="sample-label">Try sample:</span>
                                     <button type="button" class="sample-pill" data-fill-target="simPlate" data-fill-val="ABC123">Valid: ABC123</button>
-                                    <button type="button" class="sample-pill pill-rose" data-fill-target="simPlate" data-fill-val="UNREG999">Unregistered: UNREG999</button>
-                                    <button type="button" class="sample-pill pill-amber" data-fill-target="simPlate" data-fill-val="STF456">Expired: STF456</button>
+                                    <button type="button" class="sample-pill" data-fill-target="simPlate" data-fill-val="UNREG999">Unregistered: UNREG999</button>
+                                    <button type="button" class="sample-pill" data-fill-target="simPlate" data-fill-val="STF456">Expired: STF456</button>
                                 </div>
                             </div>
 
                             <div class="form-group">
-                                <label for="simConfidence">ANPR Confidence Score: <strong id="confValText">95%</strong></label>
+                                <label for="simConfidence">ANPR Confidence: <strong id="confValText">95%</strong> <span style="color:var(--text-muted); font-weight:500;">(Threshold: ${thresh}%)</span></label>
                                 <input type="range" min="0" max="100" value="95" class="confidence-slider" id="simConfidence">
                                 <div class="sample-row">
                                     <span class="sample-label">Presets:</span>
-                                    <button type="button" class="sample-pill" data-set-conf="95">High Confidence (95%)</button>
-                                    <button type="button" class="sample-pill pill-amber" data-set-conf="60">Low Confidence (60% → Flag Guard)</button>
+                                    <button type="button" class="sample-pill" data-set-conf="95">High (95%)</button>
+                                    <button type="button" class="sample-pill" data-set-conf="60">Low (60% &rarr; Flag Guard)</button>
                                 </div>
                             </div>
-                        </div>
-
-                        <div id="qrControls" class="hidden">
+                        ` : `
                             <div class="form-group">
                                 <label for="simQr">Digital Permit / Visitor QR Code</label>
-                                <input class="form-control" id="simQr" value="QR-P1-ACTIVE" placeholder="Enter QR code">
+                                <input class="form-control" id="simQr" value="QR-P1-ACTIVE" placeholder="e.g., QR-P1-ACTIVE">
                                 <div class="sample-row">
                                     <span class="sample-label">Try sample:</span>
                                     <button type="button" class="sample-pill" data-fill-target="simQr" data-fill-val="QR-P1-ACTIVE">QR: QR-P1-ACTIVE</button>
-                                    <button type="button" class="sample-pill pill-rose" data-fill-target="simQr" data-fill-val="QR-INVALID-000">Invalid QR</button>
+                                    <button type="button" class="sample-pill" data-fill-target="simQr" data-fill-val="QR-INVALID-000">Invalid QR</button>
                                 </div>
                             </div>
-                        </div>
+                        `}
 
-                        <button class="btn btn-primary" style="width:100%; margin-top:6px;" type="submit">Trigger Gate Verification</button>
+                        <button class="btn btn-primary" type="submit">Simulate Gate Event</button>
                     </form>
-                </div>
 
-                <div>
-                    <div class="card">
-                        <div class="card-header">
-                            <div class="card-title">Live Barrier Gate Hardware (X1)</div>
-                            <span class="badge ${sceneClass === "open" ? "badge-emerald" : sceneClass === "flagged" ? "badge-amber" : "badge-rose"}">
-                                ${sceneClass === "open" ? "Barrier Open (-75°)" : sceneClass === "flagged" ? "Manual Guard Review" : "Barrier Locked"}
-                            </span>
-                        </div>
-                        <div class="gate-stage">
-                            <div class="gate-banner ${bannerClass}">${this.esc(bannerText)}</div>
-                            <div class="barrier-scene ${sceneClass}">
-                                <div class="barrier-pillar"><div class="signal-lamp"></div></div>
-                                <div class="barrier-arm"></div>
-                                <div class="car-plate-chip">${this.esc(carPlate)}</div>
-                            </div>
-                            <div style="display:flex; justify-content:space-between; font-size:0.76rem; color:#94a3b8;">
-                                <span>Live Gate Counter (X3) Sync</span>
-                                <span>Total Gate Logs: ${this.store.gateLogs.length}</span>
-                            </div>
+                    <!-- Interactive Animated Barrier Visual -->
+                    <div class="gate-console">
+                        <div class="gate-readout ${bannerClass}">${this.esc(bannerText)}</div>
+                        <div class="barrier-scene ${sceneClass}">
+                            <div class="barrier-pillar"><div class="signal-lamp"></div></div>
+                            <div class="barrier-arm"></div>
+                            <div class="car-plate-chip">${this.esc(carPlate)}</div>
                         </div>
                     </div>
+                </div>
 
-                    <div class="card" style="padding:14px 18px;">
-                        <div style="font-size:0.8rem; font-weight:700; color:#64748b; text-transform:uppercase; margin-bottom:10px;">Live Zone Space Counters</div>
-                        ${this.store.zones.map((z) => `
-                            <div style="display:flex; justify-content:space-between; align-items:center; padding:6px 0; border-bottom:1px solid #f1f5f9; font-size:0.86rem;">
-                                <span><strong>${this.esc(z.zoneName)}</strong></span>
-                                <span class="badge ${z.getAvailableSpaces() === 0 ? "badge-rose" : "badge-emerald"}">${z.getAvailableSpaces()} / ${z.totalCapacity} free</span>
-                            </div>
-                        `).join("")}
+                <!-- Right Column: Gates Status (Online / Offline — Constraint C5) -->
+                <div class="panel">
+                    <div class="panel-title">Gates Status (Online / Offline &mdash; Constraint C5)</div>
+                    <div class="panel-desc" style="margin-bottom:14px;">When a gate is offline, there is no software cache: drivers are directed to manual guard operation.</div>
+                    <div class="table-wrap">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Gate</th>
+                                    <th>Zone</th>
+                                    <th>Status</th>
+                                    <th>Threshold</th>
+                                    <th>Action</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                ${this.store.gates.map((g) => `
+                                    <tr>
+                                        <td><strong>${this.esc(g.gateId)}</strong> <span style="color:var(--text-muted);">(${this.esc(g.direction.toLowerCase())})</span></td>
+                                        <td>${this.esc(g.zoneId)}</td>
+                                        <td>${g.isOnline ? '<span class="status-tag tag-ok">ONLINE</span>' : '<span class="status-tag tag-err">OFFLINE</span>'}</td>
+                                        <td>${g.confidenceThreshold}%</td>
+                                        <td>
+                                            <button class="btn btn-sm ${g.isOnline ? "btn-slate" : "btn-success"}" type="button" data-sim-toggle-gate="${g.gateId}">
+                                                ${g.isOnline ? "Set Offline" : "Set Online"}
+                                            </button>
+                                        </td>
+                                    </tr>
+                                `).join("")}
+                            </tbody>
+                        </table>
                     </div>
                 </div>
             </div>
 
-            <div class="card">
-                <div class="card-header">
-                    <div class="card-title">Recent Gate Access Logs</div>
-                    <span class="badge badge-slate">${this.store.gateLogs.length} events</span>
+            <!-- Bottom Full-Width Card: Recent Gate Logs -->
+            <div class="panel">
+                <div class="panel-header">
+                    <div class="panel-title">Recent Gate Logs</div>
+                    <span class="status-tag tag-neutral">${this.store.gateLogs.length} events</span>
                 </div>
                 <div class="table-wrap">
                     <table>
-                        <thead><tr><th>Log ID</th><th>Time</th><th>Gate</th><th>Dir</th><th>Zone</th><th>Plate</th><th>Confidence</th><th>Decision</th></tr></thead>
+                        <thead>
+                            <tr>
+                                <th>Time</th>
+                                <th>Gate</th>
+                                <th>Plate / QR</th>
+                                <th>Conf</th>
+                                <th>Decision</th>
+                                <th>Dir</th>
+                                <th>Zone</th>
+                            </tr>
+                        </thead>
                         <tbody>
-                            ${this.store.gateLogs.slice(0, 10).map((l) => `
+                            ${this.store.gateLogs.slice(0, 12).map((l) => `
                                 <tr>
-                                    <td><strong>${this.esc(l.logId)}</strong></td>
-                                    <td>${this.esc(l.timestamp)}</td>
-                                    <td>${this.esc(l.gateId)}</td>
+                                    <td style="white-space:nowrap;">${this.esc(l.timestamp)}</td>
+                                    <td><strong>${this.esc(l.gateId)}</strong></td>
+                                    <td>${this.plateChip(l.capturedPlate)}</td>
+                                    <td>${Number(l.confidenceScore).toFixed(0)}%</td>
+                                    <td>${this.statusTag(l.decision)}</td>
                                     <td>${this.esc(l.direction)}</td>
                                     <td>${this.esc(l.zoneId)}</td>
-                                    <td><span class="code-chip">${this.esc(l.capturedPlate)}</span></td>
-                                    <td>${Number(l.confidenceScore).toFixed(0)}%</td>
-                                    <td>${this.badgeFor(l.decision)}</td>
                                 </tr>
                             `).join("")}
                         </tbody>
@@ -672,116 +679,111 @@ class WebView {
             </div>
         `;
 
+        document.getElementById("segAnprBtn").addEventListener("click", () => { this.simMethod = "ANPR"; this.render(); });
+        document.getElementById("segQrBtn").addEventListener("click", () => { this.simMethod = "QR"; this.render(); });
+
         const gateSelect = document.getElementById("simGateId");
         const dirSelect = document.getElementById("simDirection");
-        const methodSelect = document.getElementById("simMethod");
-        const confSlider = document.getElementById("simConfidence");
-        const confValText = document.getElementById("confValText");
-
         gateSelect.addEventListener("change", () => {
             const g = this.store.findGateById(gateSelect.value);
             if (g) dirSelect.value = g.direction;
         });
 
-        methodSelect.addEventListener("change", () => {
-            const isAnpr = methodSelect.value === "ANPR";
-            document.getElementById("anprControls").classList.toggle("hidden", !isAnpr);
-            document.getElementById("qrControls").classList.toggle("hidden", isAnpr);
-        });
-
-        confSlider.addEventListener("input", () => { confValText.textContent = `${confSlider.value}%`; });
+        const confSlider = document.getElementById("simConfidence");
+        const confValText = document.getElementById("confValText");
+        if (confSlider && confValText) {
+            confSlider.addEventListener("input", () => { confValText.textContent = `${confSlider.value}%`; });
+            this.root.querySelectorAll("[data-set-conf]").forEach((btn) => {
+                btn.addEventListener("click", () => {
+                    confSlider.value = btn.dataset.setConf;
+                    confValText.textContent = `${btn.dataset.setConf}%`;
+                });
+            });
+        }
 
         this.bindSampleFillPills();
-        this.root.querySelectorAll("[data-set-conf]").forEach((btn) => {
+
+        this.root.querySelectorAll("[data-sim-toggle-gate]").forEach((btn) => {
             btn.addEventListener("click", () => {
-                confSlider.value = btn.dataset.setConf;
-                confValText.textContent = `${btn.dataset.setConf}%`;
+                this.handleResult(this.permitCtrl.toggleGateOnline(btn.dataset.simToggleGate), "Gate Status Updated");
+                this.render();
             });
         });
 
         document.getElementById("gateSimForm").addEventListener("submit", (e) => {
             e.preventDefault();
+            const plateEl = document.getElementById("simPlate");
+            const qrEl = document.getElementById("simQr");
             const result = this.gateCtrl.simulateGateEvent({
                 gateId: gateSelect.value,
                 directionOverride: dirSelect.value,
-                method: methodSelect.value,
-                plateInput: document.getElementById("simPlate").value,
-                qrInput: document.getElementById("simQr").value,
-                confidence: confSlider.value
+                method: this.simMethod,
+                plateInput: plateEl ? plateEl.value : "",
+                qrInput: qrEl ? qrEl.value : "",
+                confidence: confSlider ? confSlider.value : 100
             });
             this.lastGateResult = result;
-            this.handleResult(result, "Gate Simulator");
+            this.handleResult(result, "Gate Event");
             this.render();
         });
     }
 
     /* ============================================================
-       3. IN-BROWSER AUTOMATED ACCEPTANCE TESTS TAB (tests.js)
+       4. AUTOMATED ACCEPTANCE TESTS TAB (Section 10 Verification)
        ============================================================ */
     renderAutomatedTestsTab() {
         const rep = this.lastTestReport;
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Automated Acceptance Tests (Section 10)</h1>
-                    <p class="page-subtitle">Run 7 live acceptance tests in an isolated sandbox—your active demo data in localStorage is automatically snapshotted and restored.</p>
+            <div class="hero-card">
+                <div class="hero-content">
+                    <div class="hero-eyebrow"><span class="live-dot"></span> QUALITY ASSURANCE &bull; SECTION 10 ACCEPTANCE SUITE</div>
+                    <h1 class="hero-title">Automated Acceptance Tests</h1>
+                    <p class="hero-subtitle">Runs 7 SRS acceptance tests in an isolated sandbox while snapshotting and restoring your live demo state automatically.</p>
+                    <div class="hero-actions">
+                        <button class="hero-action-btn" id="runAllTestsBtn" type="button">Run All Acceptance Tests</button>
+                    </div>
                 </div>
-                <button class="btn btn-primary" id="runAllTestsBtn" type="button">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-                    Run All Acceptance Tests
-                </button>
+                ${this.domeWatermarkSvg()}
             </div>
 
             <div class="grid-4" style="margin-bottom:20px;">
-                <div class="kpi-card">
-                    <div class="kpi-label">Total Tests</div>
-                    <div class="kpi-value">${rep ? rep.total : 7}</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Passed</div>
-                    <div class="kpi-value" style="color:#059669;">${rep ? rep.passed : "—"}</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Failed</div>
-                    <div class="kpi-value" style="color:${rep && rep.failed > 0 ? "#e11d48" : "#64748b"};">${rep ? rep.failed : "—"}</div>
-                </div>
-                <div class="kpi-card">
-                    <div class="kpi-label">Duration</div>
-                    <div class="kpi-value">${rep ? `${rep.durationMs} ms` : "—"}</div>
-                </div>
+                <div class="kpi-box"><div class="kpi-label">Total Test Cases</div><div class="kpi-val">${rep ? rep.total : 7}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Passed</div><div class="kpi-val" style="color:#146c43;">${rep ? rep.passed : "—"}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Failed</div><div class="kpi-val" style="color:${rep && rep.failed > 0 ? "#b42334" : "#64748b"};">${rep ? rep.failed : "—"}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Execution Time</div><div class="kpi-val">${rep ? `${rep.durationMs} ms` : "—"}</div></div>
             </div>
 
-            <div class="card">
-                <div class="card-header">
+            <div class="panel">
+                <div class="panel-header">
                     <div>
-                        <div class="card-title">Acceptance Test Results</div>
-                        <div class="card-desc">${rep ? `Executed ${rep.total} tests in ${rep.durationMs} ms — live session state preserved.` : 'Click "Run All Acceptance Tests" above to verify AT-01 through AT-13.'}</div>
+                        <div class="panel-title">Verification Report</div>
+                        <div class="panel-desc">${rep ? `Executed ${rep.total} acceptance tests in ${rep.durationMs} ms. Live localStorage session preserved.` : 'Click "Run All Acceptance Tests" above to execute AT-01, AT-02, AT-07, AT-08, AT-09, AT-10, and AT-12 & AT-13.'}</div>
                     </div>
-                    ${rep ? (rep.failed === 0 ? '<span class="badge badge-emerald">ALL PASSED</span>' : '<span class="badge badge-rose">FAILURES DETECTED</span>') : '<span class="badge badge-slate">Not Run Yet</span>'}
+                    ${rep ? (rep.failed === 0 ? '<span class="status-tag tag-ok">ALL PASSED</span>' : '<span class="status-tag tag-err">FAILURES</span>') : '<span class="status-tag tag-neutral">READY</span>'}
                 </div>
 
-                ${rep ? rep.results.map((r) => `
-                    <div class="test-card ${r.passed ? "pass" : "fail"}">
-                        <div class="test-card-head">
+                ${rep ? rep.results.map((r, idx) => `
+                    <div class="test-item ${r.passed ? "pass" : "fail"}" style="animation-delay:${idx * 55}ms;">
+                        <div class="test-item-head">
                             <div>
                                 <span class="code-chip">${this.esc(r.id)}</span>
-                                <span class="badge badge-blue" style="margin-left:6px;">${this.esc(r.fr)}</span>
-                                <strong style="margin-left:8px;">${this.esc(r.title)}</strong>
+                                <span class="status-tag tag-info" style="margin-left:6px;">${this.esc(r.fr)}</span>
+                                <strong style="margin-left:8px; color:var(--navy-900);">${this.esc(r.title)}</strong>
                             </div>
                             <div style="display:flex; align-items:center; gap:8px;">
-                                <span style="font-size:0.76rem; color:#64748b;">${r.durationMs} ms</span>
-                                ${r.passed ? '<span class="badge badge-emerald">PASS</span>' : '<span class="badge badge-rose">FAIL</span>'}
+                                <span style="font-size:0.75rem; color:var(--text-muted);">${r.durationMs} ms</span>
+                                ${r.passed ? '<span class="status-tag tag-ok">PASS</span>' : '<span class="status-tag tag-err">FAIL</span>'}
                             </div>
                         </div>
-                        <div class="test-meta-grid">
-                            <div><strong style="color:#475569;">Expected:</strong> ${this.esc(r.expected)}</div>
-                            <div><strong style="color:#0f172a;">Actual:</strong> ${this.esc(r.actual)}</div>
+                        <div class="test-io-grid">
+                            <div><strong>Expected:</strong> ${this.esc(r.expected)}</div>
+                            <div><strong>Actual:</strong> ${this.esc(r.actual)}</div>
                         </div>
                     </div>
                 `).join("") : `
-                    <div style="padding:26px; text-align:center; color:#64748b;">
-                        <p style="margin-bottom:14px;">Covers <strong>AT-01</strong> (Active SSO), <strong>AT-02</strong> (Inactive Denial), <strong>AT-07</strong> (Live Occupancy Entry/Exit), <strong>AT-08</strong> (Valid Gate Entry), <strong>AT-09</strong> (Unauthorized Denial), <strong>AT-10</strong> (Low-Confidence Guard Fallback), and <strong>AT-12 &amp; AT-13</strong> (Appeal &amp; Supervisor Reduction).</p>
-                    </div>
+                    <p style="color:var(--text-muted); font-size:0.86rem;">
+                        Coverage: <strong>FR01</strong> (Active SSO &amp; Inactive Account Denial), <strong>FR04</strong> (Entry/Exit Live Occupancy), <strong>FR05</strong> (Valid Entry &amp; Unauthorized Denial), <strong>FR06</strong> (Low-Confidence Guard Fallback), and <strong>FR08–FR09</strong> (Citation Appeal &amp; Supervisor Fine Reduction).
+                    </p>
                 `}
             </div>
         `;
@@ -790,8 +792,8 @@ class WebView {
             this.lastTestReport = this.testRunner.runAll();
             const ok = this.lastTestReport.failed === 0;
             this.showToast(
-                ok ? "Acceptance Suite Passed" : "Acceptance Suite Completed",
-                `${this.lastTestReport.passed}/${this.lastTestReport.total} tests passed in ${this.lastTestReport.durationMs} ms (demo state preserved).`,
+                ok ? "Acceptance Tests Passed" : "Acceptance Tests Finished",
+                `${this.lastTestReport.passed}/${this.lastTestReport.total} tests passed in ${this.lastTestReport.durationMs} ms.`,
                 ok ? "success" : "error"
             );
             this.render();
@@ -799,7 +801,7 @@ class WebView {
     }
 
     /* ============================================================
-       4. ROLE PORTALS ROUTER & VIEWS (Clean Pill Sub-Tabs)
+       5. AUTHENTICATED ROLE PORTALS (MATCHING SCREENSHOT 2)
        ============================================================ */
     renderRolePortal() {
         if (this.currentRole === "Student" || this.currentRole === "Staff") this.renderMemberPortal(this.currentUser);
@@ -824,37 +826,33 @@ class WebView {
         const sponsored = this.store.passes.filter((p) => p instanceof VisitorPass && p.sponsorHostId === member.userId);
 
         let bodyHtml = "";
-
         if (this.activeTab === "overview") {
             bodyHtml = `
-                ${this.renderZonesGridHtml()}
-
-                <div class="card">
-                    <div class="card-header">
+                ${this.renderLiveAvailabilityPanel()}
+                <div class="panel">
+                    <div class="panel-header">
                         <div>
-                            <div class="card-title">My Digital Wallet QR Passes</div>
-                            <div class="card-desc">Scan these active passes at campus barrier gates (UC08)</div>
+                            <div class="panel-title">Active Digital Parking Permits</div>
+                            <div class="panel-desc">Present this official QR permit at campus barrier gates (UC08)</div>
                         </div>
-                        <span class="badge badge-emerald">${activePermits.length} Active</span>
+                        <span class="status-tag tag-ok">${activePermits.length} Active</span>
                     </div>
                     ${activePermits.length ? `
                         <div class="grid-2">
-                            ${activePermits.map((p) => this.renderWalletCardHtml(
+                            ${activePermits.map((p) => this.renderOfficialPermitCard(
                                 p,
-                                `${p.permitTier} Permit`,
-                                p.facultyZoneAccess
-                                    ? '<span class="badge badge-violet">Includes Faculty-Only Zones</span>'
-                                    : '<span class="badge badge-blue">General Campus Zones</span>'
+                                `${p.permitTier} Parking Permit`,
+                                p.facultyZoneAccess ? "Authorized: All Campus & Faculty-Only Zones" : "Authorized: General Student & Campus Zones"
                             )).join("")}
                         </div>
-                    ` : '<p style="color:#64748b;">No active digital permits right now. Switch to the <strong>Vehicles &amp; Permits</strong> tab to apply or renew.</p>'}
+                    ` : '<p style="color:var(--text-muted);">No active digital permits. Switch to <strong>Vehicles &amp; Permits</strong> to apply or renew.</p>'}
                 </div>
             `;
         } else if (this.activeTab === "vehicles") {
             bodyHtml = `
                 <div class="grid-2">
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">Register a New Vehicle (UC02)</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Register a Vehicle (UC02)</div></div>
                         <form id="regVehicleForm">
                             <div class="form-group">
                                 <label for="regPlate">License Plate Number</label>
@@ -862,7 +860,7 @@ class WebView {
                                 <div class="sample-row">
                                     <span class="sample-label">Try sample:</span>
                                     <button type="button" class="sample-pill" data-fill-target="regPlate" data-fill-val="CAI-450">Car: CAI-450</button>
-                                    <button type="button" class="sample-pill" data-fill-target="regPlate" data-fill-val="MOTO-77">Moto: MOTO-77</button>
+                                    <button type="button" class="sample-pill" data-fill-target="regPlate" data-fill-val="MOTO-77">Motorcycle: MOTO-77</button>
                                 </div>
                             </div>
                             <div class="form-group">
@@ -872,12 +870,12 @@ class WebView {
                                     <option value="Motorcycle">Motorcycle</option>
                                 </select>
                             </div>
-                            <button class="btn btn-primary" type="submit">Submit for Admin Approval</button>
+                            <button class="btn btn-primary" type="submit">Submit Vehicle for Approval</button>
                         </form>
                     </div>
 
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">Apply for Parking Permit (FR02 / UC04)</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Apply for Parking Permit (FR02 / UC04)</div></div>
                         ${approvedVehicles.length ? `
                             <form id="applyPermitForm">
                                 <div class="form-group">
@@ -896,17 +894,17 @@ class WebView {
                                 </div>
                                 <div class="form-group" style="flex-direction:row; align-items:center; gap:8px;">
                                     <input type="checkbox" id="simPermitFail">
-                                    <label for="simPermitFail" style="margin:0; font-weight:500;">Simulate declined payment (tests retry flow)</label>
+                                    <label for="simPermitFail" style="margin:0; font-weight:500;">Simulate declined gateway payment (tests Pending Payment retry)</label>
                                 </div>
                                 <button class="btn btn-primary" type="submit">Verify Eligibility &amp; Pay</button>
                             </form>
-                        ` : '<p style="color:#be123c;">You need at least one approved vehicle before applying for a permit.</p>'}
+                        ` : '<p style="color:var(--err-text);">You must have at least one approved vehicle before applying for a permit.</p>'}
                     </div>
                 </div>
 
                 <div class="grid-2">
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">My Vehicles (${myVehicles.length})</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">My Registered Vehicles (${myVehicles.length})</div></div>
                         <div class="table-wrap">
                             <table>
                                 <thead><tr><th>ID</th><th>Plate</th><th>Type</th><th>Status</th><th>Action</th></tr></thead>
@@ -914,9 +912,9 @@ class WebView {
                                     ${myVehicles.map((v) => `
                                         <tr>
                                             <td><strong>${this.esc(v.vehicleId)}</strong></td>
-                                            <td><span class="code-chip">${this.esc(v.plateNumber)}</span></td>
+                                            <td>${this.plateChip(v.plateNumber)}</td>
                                             <td>${this.esc(v.vehicleType)}</td>
-                                            <td>${this.badgeFor(v.approvalStatus)}</td>
+                                            <td>${this.statusTag(v.approvalStatus)}</td>
                                             <td>
                                                 ${v.approvalStatus === "rejected" ? `<button class="btn btn-sm btn-warning" data-resubmit-vehicle="${v.vehicleId}">Resubmit</button>` : ""}
                                                 ${isStaff && v.approvalStatus === "approved" ? `<button class="btn btn-sm btn-secondary" data-staff-update-vehicle="${v.vehicleId}">Update</button>` : ""}
@@ -928,25 +926,25 @@ class WebView {
                         </div>
                     </div>
 
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">My Permits (${myPermits.length})</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">My Permit History (${myPermits.length})</div></div>
                         <div class="table-wrap">
                             <table>
-                                <thead><tr><th>ID</th><th>Plate</th><th>Tier</th><th>Until</th><th>Status</th><th>Action</th></tr></thead>
+                                <thead><tr><th>ID</th><th>Plate</th><th>Tier</th><th>Expires</th><th>Status</th><th>Action</th></tr></thead>
                                 <tbody>
                                     ${myPermits.map((p) => `
                                         <tr>
                                             <td><strong>${this.esc(p.passId)}</strong></td>
-                                            <td>${this.esc(p.plateNumber)}</td>
+                                            <td>${this.plateChip(p.plateNumber)}</td>
                                             <td>${this.esc(p.permitTier)}</td>
                                             <td>${this.esc(p.validUntil)}</td>
-                                            <td>${this.badgeFor(p.status)}</td>
+                                            <td>${this.statusTag(p.status)}</td>
                                             <td>
                                                 ${p.status === "pending payment" ? `<button class="btn btn-sm btn-primary" data-retry-permit="${p.passId}">Retry Pay</button>` : ""}
                                                 ${p.status === "expired" ? `<button class="btn btn-sm btn-success" data-renew-permit="${p.passId}">Renew</button>` : ""}
                                             </td>
                                         </tr>
-                                    `).join("") || '<tr><td colspan="6">No permits yet.</td></tr>'}
+                                    `).join("") || '<tr><td colspan="6">No permits found.</td></tr>'}
                                 </tbody>
                             </table>
                         </div>
@@ -958,84 +956,65 @@ class WebView {
         } else if (this.activeTab === "sponsor" && isStaff) {
             bodyHtml = `
                 <div class="grid-2">
-                    <div class="card">
-                        <div class="card-header">
+                    <div class="panel">
+                        <div class="panel-header">
                             <div>
-                                <div class="card-title">Pre-Register &amp; Sponsor Visitor (Host • FR03)</div>
-                                <div class="card-desc">Issue an approved temporary QR pass for official university guests</div>
+                                <div class="panel-title">Pre-Register &amp; Sponsor Official Visitor (S8 / FR03)</div>
+                                <div class="panel-desc">Issue an approved temporary campus pass for university guests</div>
                             </div>
                         </div>
                         <form id="sponsorVisitorForm">
                             <div class="form-row">
-                                <div class="form-group">
-                                    <label for="spName">Visitor Full Name</label>
-                                    <input class="form-control" id="spName" placeholder="e.g., Eng. Karim Mostafa" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="spEmail">Visitor Email</label>
-                                    <input class="form-control" id="spEmail" type="email" placeholder="guest@example.com" required>
-                                </div>
+                                <div class="form-group"><label for="spName">Visitor Full Name</label><input class="form-control" id="spName" placeholder="e.g., Eng. Karim Mostafa" required></div>
+                                <div class="form-group"><label for="spEmail">Visitor Email</label><input class="form-control" id="spEmail" type="email" placeholder="guest@example.com" required></div>
                             </div>
                             <div class="form-row">
-                                <div class="form-group">
-                                    <label for="spPlate">Temporary Plate</label>
-                                    <input class="form-control" id="spPlate" placeholder="e.g., VIS-777" required>
-                                </div>
-                                <div class="form-group">
-                                    <label for="spDays">Duration (Days)</label>
-                                    <input class="form-control" id="spDays" type="number" min="1" value="1" required>
-                                </div>
+                                <div class="form-group"><label for="spPlate">Temporary Plate</label><input class="form-control" id="spPlate" placeholder="e.g., VIS-777" required></div>
+                                <div class="form-group"><label for="spDays">Duration (Days)</label><input class="form-control" id="spDays" type="number" min="1" value="1" required></div>
                             </div>
-                            <div class="sample-row" style="margin-bottom:12px;">
+                            <div class="sample-row" style="margin-bottom:14px;">
                                 <span class="sample-label">Try sample:</span>
                                 <button type="button" class="sample-pill" id="fillSponsorSampleBtn">Fill Sample Guest (VIS-777)</button>
                             </div>
-                            <button class="btn btn-success" type="submit">Approve &amp; Issue QR Pass</button>
+                            <button class="btn btn-success" type="submit">Approve &amp; Issue Visitor Pass</button>
                         </form>
                     </div>
 
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">Sponsored Visitor Passes (${sponsored.length})</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Sponsored Visitor Passes (${sponsored.length})</div></div>
                         ${sponsored.length ? sponsored.map((vp) => `
                             <div style="margin-bottom:14px;">
-                                ${this.renderWalletCardHtml(vp, "Sponsored Visitor Pass", '<span class="badge badge-violet">Host Approved</span>')}
+                                ${this.renderOfficialPermitCard(vp, "Host-Sponsored Visitor Pass", "Authorized: Zone C — Visitor East Lot")}
                             </div>
-                        `).join("") : '<p style="color:#64748b;">No sponsored visitor passes issued yet.</p>'}
+                        `).join("") : '<p style="color:var(--text-muted);">No sponsored visitor passes created yet.</p>'}
                     </div>
                 </div>
             `;
         }
 
+        const quickActions = `
+            <button class="hero-action-btn ${this.activeTab === "overview" ? "active" : ""}" data-tab="overview" type="button">Overview &amp; QR Pass</button>
+            <button class="hero-action-btn ${this.activeTab === "vehicles" ? "active" : ""}" data-tab="vehicles" type="button">Vehicles &amp; Permits</button>
+            <button class="hero-action-btn ${this.activeTab === "fines" ? "active" : ""}" data-tab="fines" type="button">Fines &amp; Appeals (${myCitations.length})</button>
+            ${isStaff ? `<button class="hero-action-btn ${this.activeTab === "sponsor" ? "active" : ""}" data-tab="sponsor" type="button">Sponsor Visitor</button>` : ""}
+            <button class="hero-action-btn" data-go-screen="gateSim" type="button">Gate Simulator</button>
+        `;
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">${this.esc(member.getRole())} Dashboard — ${this.esc(member.fullName)}</h1>
-                    <p class="page-subtitle">${this.esc(member.department)} • Check live lot availability, manage vehicles &amp; QR permits, and settle citations.</p>
-                </div>
-                <span class="badge ${unpaidBalance > 0 ? "badge-rose" : "badge-emerald"}">Unpaid Fines: ${this.money(unpaidBalance)}</span>
-            </div>
+            ${this.renderAuthHero(member, `${member.getRole()} • ${member.department}`, quickActions)}
 
             <div class="sub-tabs">
-                <button class="sub-tab-btn ${this.activeTab === "overview" ? "active" : ""}" data-tab="overview">
-                    Overview &amp; My QR Pass <span class="tab-count">${activePermits.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "vehicles" ? "active" : ""}" data-tab="vehicles">
-                    Vehicles &amp; Permits <span class="tab-count">${myVehicles.length + myPermits.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "fines" ? "active" : ""}" data-tab="fines">
-                    Fines &amp; Appeals <span class="tab-count">${myCitations.length}</span>
-                </button>
-                ${isStaff ? `
-                    <button class="sub-tab-btn ${this.activeTab === "sponsor" ? "active" : ""}" data-tab="sponsor">
-                        Sponsor Visitor <span class="tab-count">${sponsored.length}</span>
-                    </button>
-                ` : ""}
+                <button class="sub-tab-btn ${this.activeTab === "overview" ? "active" : ""}" data-tab="overview">Overview &amp; My QR Pass <span class="tab-count">${activePermits.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "vehicles" ? "active" : ""}" data-tab="vehicles">Vehicles &amp; Permits <span class="tab-count">${myVehicles.length + myPermits.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "fines" ? "active" : ""}" data-tab="fines">Fines &amp; Appeals <span class="tab-count">${myCitations.length}</span></button>
+                ${isStaff ? `<button class="sub-tab-btn ${this.activeTab === "sponsor" ? "active" : ""}" data-tab="sponsor">Sponsor Visitor <span class="tab-count">${sponsored.length}</span></button>` : ""}
             </div>
 
             ${bodyHtml}
         `;
 
         this.bindSubTabs();
+        this.bindQuickScreenNav();
         this.bindSampleFillPills();
         this.bindMemberEvents(member);
         this.bindCitationActions(member);
@@ -1046,8 +1025,7 @@ class WebView {
         if (regForm) {
             regForm.addEventListener("submit", (e) => {
                 e.preventDefault();
-                const res = this.permitCtrl.registerVehicle(member, document.getElementById("regPlate").value, document.getElementById("regType").value);
-                this.handleResult(res, "Vehicle Registered");
+                this.handleResult(this.permitCtrl.registerVehicle(member, document.getElementById("regPlate").value, document.getElementById("regType").value), "Vehicle Submitted");
                 this.render();
             });
         }
@@ -1056,13 +1034,12 @@ class WebView {
         if (applyForm) {
             applyForm.addEventListener("submit", (e) => {
                 e.preventDefault();
-                const res = this.permitCtrl.applyForPermit(
+                this.handleResult(this.permitCtrl.applyForPermit(
                     member,
                     document.getElementById("permitVehicleSelect").value,
                     document.getElementById("permitTierSelect").value,
                     document.getElementById("simPermitFail").checked
-                );
-                this.handleResult(res, "Permit Application");
+                ), "Permit Application");
                 this.render();
             });
         }
@@ -1103,15 +1080,14 @@ class WebView {
         if (spForm) {
             spForm.addEventListener("submit", (e) => {
                 e.preventDefault();
-                const res = this.permitCtrl.sponsorVisitorPass(
+                this.handleResult(this.permitCtrl.sponsorVisitorPass(
                     member,
                     document.getElementById("spName").value,
                     document.getElementById("spEmail").value,
                     "01000000099",
                     document.getElementById("spPlate").value,
                     document.getElementById("spDays").value
-                );
-                this.handleResult(res, "Visitor Pass Sponsored");
+                ), "Visitor Pass Issued");
                 this.render();
             });
         }
@@ -1122,10 +1098,7 @@ class WebView {
         if (!v) return;
         this.openModal(isStaffUpdate ? `Update Approved Vehicle (${v.vehicleId})` : `Resubmit Rejected Vehicle (${v.vehicleId})`, `
             <form id="modalVehicleForm">
-                <div class="form-group">
-                    <label>License Plate</label>
-                    <input class="form-control" id="mvPlate" value="${this.esc(v.plateNumber)}" required>
-                </div>
+                <div class="form-group"><label>License Plate</label><input class="form-control" id="mvPlate" value="${this.esc(v.plateNumber)}" required></div>
                 <div class="form-group">
                     <label>Vehicle Type</label>
                     <select class="form-control" id="mvType">
@@ -1162,30 +1135,30 @@ class WebView {
         let bodyHtml = "";
         if (this.activeTab === "overview") {
             bodyHtml = `
-                ${this.renderZonesGridHtml()}
-                <div class="card">
-                    <div class="card-header">
-                        <div class="card-title">My Digital Visitor Passes</div>
-                        <span class="badge badge-violet">${myPasses.length} Pass(es)</span>
+                ${this.renderLiveAvailabilityPanel()}
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">My Temporary Digital Visitor Passes</div>
+                        <span class="status-tag tag-info">${myPasses.length} Pass(es)</span>
                     </div>
                     ${myPasses.length ? `
                         <div class="grid-2">
-                            ${myPasses.map((vp) => this.renderWalletCardHtml(
+                            ${myPasses.map((vp) => this.renderOfficialPermitCard(
                                 vp,
-                                "Temporary Visitor Pass",
-                                vp.isHostSponsored ? '<span class="badge badge-violet">Host Sponsored</span>' : '<span class="badge badge-blue">Self-Registered Paid</span>'
+                                vp.isHostSponsored ? "Host-Sponsored Visitor Pass" : "Temporary Visitor Pass",
+                                "Authorized: Zone C — Visitor East Lot"
                             )).join("")}
                         </div>
-                    ` : '<p style="color:#64748b;">You have no temporary visitor pass yet. Open the <strong>Request New Pass</strong> tab to purchase one.</p>'}
+                    ` : '<p style="color:var(--text-muted);">No temporary visitor pass issued yet. Open <strong>Request New Pass</strong> to register your vehicle.</p>'}
                 </div>
             `;
         } else if (this.activeTab === "request") {
             bodyHtml = `
-                <div class="card" style="max-width:560px;">
-                    <div class="card-header">
+                <div class="panel" style="max-width:560px;">
+                    <div class="panel-header">
                         <div>
-                            <div class="card-title">Request Temporary Visitor Pass (FR03 / UC06)</div>
-                            <div class="card-desc">Daily entry rate: ${this.money(this.store.policies.visitorDailyFee)} • Instant QR delivery</div>
+                            <div class="panel-title">Request Temporary Visitor Pass (FR03 / UC06)</div>
+                            <div class="panel-desc">Daily entry fee: ${this.money(this.store.policies.visitorDailyFee)}</div>
                         </div>
                     </div>
                     <form id="visitorPassForm">
@@ -1194,15 +1167,12 @@ class WebView {
                             <input class="form-control" id="vpPlate" placeholder="e.g., GST-200" required>
                             <div class="sample-row">
                                 <span class="sample-label">Try sample:</span>
-                                <button type="button" class="sample-pill" data-fill-target="vpPlate" data-fill-val="GST-200">Guest Car: GST-200</button>
-                                <button type="button" class="sample-pill" data-fill-target="vpPlate" data-fill-val="VIS-505">Guest Car: VIS-505</button>
+                                <button type="button" class="sample-pill" data-fill-target="vpPlate" data-fill-val="GST-200">Guest: GST-200</button>
+                                <button type="button" class="sample-pill" data-fill-target="vpPlate" data-fill-val="VIS-505">Guest: VIS-505</button>
                             </div>
                         </div>
-                        <div class="form-group">
-                            <label for="vpDays">Duration (Days)</label>
-                            <input class="form-control" id="vpDays" type="number" min="1" max="14" value="1" required>
-                        </div>
-                        <button class="btn btn-primary" type="submit">Pay Entry Fee &amp; Generate QR Pass</button>
+                        <div class="form-group"><label for="vpDays">Duration (Days)</label><input class="form-control" id="vpDays" type="number" min="1" max="14" value="1" required></div>
+                        <button class="btn btn-primary" type="submit">Pay Entry Fee &amp; Issue Digital Pass</button>
                     </form>
                 </div>
             `;
@@ -1210,30 +1180,27 @@ class WebView {
             bodyHtml = this.renderCitationsSectionHtml(myCitations, unpaidBalance);
         }
 
+        const quickActions = `
+            <button class="hero-action-btn ${this.activeTab === "overview" ? "active" : ""}" data-tab="overview" type="button">Digital Pass</button>
+            <button class="hero-action-btn ${this.activeTab === "request" ? "active" : ""}" data-tab="request" type="button">Request New Pass</button>
+            <button class="hero-action-btn ${this.activeTab === "fines" ? "active" : ""}" data-tab="fines" type="button">Fines &amp; Appeals</button>
+            <button class="hero-action-btn" data-go-screen="gateSim" type="button">Gate Simulator</button>
+        `;
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Visitor Guest Portal — ${this.esc(visitor.fullName)}</h1>
-                    <p class="page-subtitle">Authenticated via one-time token ${this.esc(visitor.oneTimeToken)} • Request short-term parking passes and view digital QR codes.</p>
-                </div>
-            </div>
+            ${this.renderAuthHero(visitor, `VISITOR • Token ${visitor.oneTimeToken}`, quickActions)}
 
             <div class="sub-tabs">
-                <button class="sub-tab-btn ${this.activeTab === "overview" ? "active" : ""}" data-tab="overview">
-                    Overview &amp; Digital Pass <span class="tab-count">${myPasses.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "request" ? "active" : ""}" data-tab="request">
-                    Request New Pass
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "fines" ? "active" : ""}" data-tab="fines">
-                    Fines &amp; Appeals <span class="tab-count">${myCitations.length}</span>
-                </button>
+                <button class="sub-tab-btn ${this.activeTab === "overview" ? "active" : ""}" data-tab="overview">Overview &amp; Digital Pass <span class="tab-count">${myPasses.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "request" ? "active" : ""}" data-tab="request">Request New Pass</button>
+                <button class="sub-tab-btn ${this.activeTab === "fines" ? "active" : ""}" data-tab="fines">Fines &amp; Appeals <span class="tab-count">${myCitations.length}</span></button>
             </div>
 
             ${bodyHtml}
         `;
 
         this.bindSubTabs();
+        this.bindQuickScreenNav();
         this.bindSampleFillPills();
         this.bindCitationActions(visitor);
 
@@ -1241,29 +1208,24 @@ class WebView {
         if (vpForm) {
             vpForm.addEventListener("submit", (e) => {
                 e.preventDefault();
-                const res = this.permitCtrl.requestVisitorPassSelfReg(
-                    visitor,
-                    document.getElementById("vpPlate").value,
-                    document.getElementById("vpDays").value,
-                    false
-                );
-                this.handleResult(res, "Visitor Pass Active");
+                const res = this.permitCtrl.requestVisitorPassSelfReg(visitor, document.getElementById("vpPlate").value, document.getElementById("vpDays").value, false);
+                this.handleResult(res, "Visitor Pass Issued");
                 if (res.ok) this.activeTab = "overview";
                 this.render();
             });
         }
     }
 
-    /* --- Shared Citations & Appeals Table --- */
+    /* --- Shared Citations & Appeals Section --- */
     renderCitationsSectionHtml(citations, unpaidBalance) {
         return `
-            <div class="card">
-                <div class="card-header">
+            <div class="panel">
+                <div class="panel-header">
                     <div>
-                        <div class="card-title">Citations &amp; Appeals (FR08 / UC12–UC14)</div>
-                        <div class="card-desc">Pay unpaid citations or submit an online appeal (both unpaid and paid citations are appealable)</div>
+                        <div class="panel-title">Citations &amp; Appeals (FR08 / UC12–UC14)</div>
+                        <div class="panel-desc">Both unpaid and already-paid citations may be appealed within the permitted window</div>
                     </div>
-                    <span class="badge ${unpaidBalance > 0 ? "badge-rose" : "badge-emerald"}">Unpaid: ${this.money(unpaidBalance)}</span>
+                    <span class="status-tag ${unpaidBalance > 0 ? "tag-err" : "tag-ok"}">Unpaid Balance: ${this.money(unpaidBalance)}</span>
                 </div>
                 <div class="table-wrap">
                     <table>
@@ -1277,16 +1239,16 @@ class WebView {
                                     <tr>
                                         <td><strong>${this.esc(c.citationId)}</strong></td>
                                         <td>${this.esc(c.issuedAt)}</td>
-                                        <td><span class="code-chip">${this.esc(c.citedPlate)}</span></td>
+                                        <td>${this.plateChip(c.citedPlate)}</td>
                                         <td>${this.esc(c.violationType)}</td>
                                         <td><strong>${this.money(c.fineAmount)}</strong></td>
-                                        <td>${this.badgeFor(c.status)}</td>
-                                        <td style="color:#64748b; font-size:0.8rem;">${this.esc(c.evidenceNote)}</td>
+                                        <td>${this.statusTag(c.status)}</td>
+                                        <td style="color:var(--text-muted); font-size:0.8rem;">${this.esc(c.evidenceNote)}</td>
                                         <td>
                                             <div class="btn-group">
                                                 ${canPay ? `<button class="btn btn-sm btn-success" data-pay-cit="${c.citationId}">Pay Fine</button>` : ""}
                                                 ${canApp ? `<button class="btn btn-sm btn-warning" data-appeal-cit="${c.citationId}">Submit Appeal</button>` : ""}
-                                                ${hasAppeal ? '<span style="font-size:0.75rem; color:#64748b;">Appealed</span>' : ""}
+                                                ${hasAppeal ? '<span style="font-size:0.76rem; color:var(--text-muted);">Appealed</span>' : ""}
                                             </div>
                                         </td>
                                     </tr>
@@ -1302,7 +1264,7 @@ class WebView {
     bindCitationActions(user) {
         this.root.querySelectorAll("[data-pay-cit]").forEach((btn) => {
             btn.addEventListener("click", () => {
-                this.handleResult(this.gateCtrl.payCitation(user, btn.dataset.payCit, false), "Fine Paid");
+                this.handleResult(this.gateCtrl.payCitation(user, btn.dataset.payCit, false), "Fine Settled");
                 this.render();
             });
         });
@@ -1313,11 +1275,11 @@ class WebView {
                 this.openModal(`Submit Violation Appeal (${citId})`, `
                     <form id="modalAppealForm">
                         <div class="form-group">
-                            <label>Appeal Reason &amp; Supporting Details</label>
-                            <textarea class="form-control" id="appealReasonInput" rows="3" placeholder="Explain why this fine should be reviewed..." required></textarea>
+                            <label>Appeal Reason &amp; Supporting Statement</label>
+                            <textarea class="form-control" id="appealReasonInput" rows="3" placeholder="Explain why this citation should be reviewed..." required></textarea>
                             <div class="sample-row">
                                 <span class="sample-label">Try sample:</span>
-                                <button type="button" class="sample-pill" id="fillAppealSampleBtn">Entered Zone B by mistake (first offense)</button>
+                                <button type="button" class="sample-pill" id="fillAppealSampleBtn">Entered Zone B briefly by mistake</button>
                             </div>
                         </div>
                         <button class="btn btn-warning" type="submit">Submit Appeal</button>
@@ -1347,51 +1309,41 @@ class WebView {
         if (this.activeTab === "lookup") {
             bodyHtml = `
                 <div class="grid-2">
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <div class="card-title">Quick Plate Validity Check (FR07)</div>
-                                <div class="card-desc">Scan or type a parked vehicle plate to verify permit authorization</div>
-                            </div>
-                        </div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">License Plate Lookup (FR07)</div></div>
                         <form id="plateLookupForm">
                             <div class="form-group">
-                                <label for="offPlate">License Plate Number</label>
+                                <label for="offPlate">Parked Vehicle Plate</label>
                                 <input class="form-control" id="offPlate" value="${lookup ? this.esc(lookup.plate) : ""}" placeholder="e.g., ABC123" required>
                                 <div class="sample-row">
                                     <span class="sample-label">Try sample:</span>
                                     <button type="button" class="sample-pill" data-fill-target="offPlate" data-fill-val="ABC123">Valid: ABC123</button>
-                                    <button type="button" class="sample-pill pill-rose" data-fill-target="offPlate" data-fill-val="UNREG999">Unregistered: UNREG999</button>
+                                    <button type="button" class="sample-pill" data-fill-target="offPlate" data-fill-val="UNREG999">Unregistered: UNREG999</button>
                                 </div>
                             </div>
                             <div class="form-group">
-                                <label for="offZone">Parking Zone Checked</label>
+                                <label for="offZone">Zone Checked</label>
                                 <select class="form-control" id="offZone">
                                     ${this.store.zones.map((z) => `<option value="${z.zoneId}" ${z.zoneId === officer.assignedZone ? "selected" : ""}>${this.esc(this.zoneLabel(z))}</option>`).join("")}
                                 </select>
                             </div>
-                            <button class="btn btn-dark" type="submit">Check Permit Status</button>
+                            <button class="btn btn-primary" type="submit">Verify Permit Status</button>
                         </form>
                         ${lookup ? `
-                            <div style="margin-top:14px; padding:12px 14px; border-radius:10px; font-weight:600; font-size:0.86rem; background:${lookup.authorized ? "#d1fae5" : "#ffe4e6"}; color:${lookup.authorized ? "#065f46" : "#9f1239"};">
+                            <div style="margin-top:14px; padding:11px 13px; border-radius:7px; border:1px solid ${lookup.authorized ? "#bbf0cc" : "#f5c2cc"}; background:${lookup.authorized ? "#e7f6ed" : "#fdebec"}; color:${lookup.authorized ? "#146c43" : "#b42334"}; font-weight:600; font-size:0.85rem;">
                                 ${this.esc(lookup.message)}
                             </div>
                         ` : ""}
                     </div>
 
-                    <div class="card">
-                        <div class="card-header">
-                            <div>
-                                <div class="card-title">Issue Digital Citation (UC11)</div>
-                                <div class="card-desc">Auto-applies configured fine rate: ${this.money(this.store.policies.defaultFineRate)}</div>
-                            </div>
+                    <div class="panel">
+                        <div class="panel-header">
+                            <div class="panel-title">Issue Digital Citation (UC11)</div>
+                            <span class="status-tag tag-info">Fine: ${this.money(this.store.policies.defaultFineRate)}</span>
                         </div>
                         <form id="issueCitationForm">
                             <div class="form-row">
-                                <div class="form-group">
-                                    <label for="citPlate">Cited Plate</label>
-                                    <input class="form-control" id="citPlate" value="${lookup ? this.esc(lookup.plate) : ""}" placeholder="e.g., UNREG999" required>
-                                </div>
+                                <div class="form-group"><label for="citPlate">Cited Plate</label><input class="form-control" id="citPlate" value="${lookup ? this.esc(lookup.plate) : ""}" placeholder="UNREG999" required></div>
                                 <div class="form-group">
                                     <label for="citZone">Zone</label>
                                     <select class="form-control" id="citZone">
@@ -1416,39 +1368,39 @@ class WebView {
                                     <button type="button" class="sample-pill" data-fill-target="citEvidence" data-fill-val="photo_violation_evidence.jpg">photo_violation_evidence.jpg</button>
                                 </div>
                             </div>
-                            <button class="btn btn-danger" style="width:100%;" type="submit">Issue Citation (${this.money(this.store.policies.defaultFineRate)})</button>
+                            <button class="btn btn-danger btn-full" type="submit">Issue Citation (${this.money(this.store.policies.defaultFineRate)})</button>
                         </form>
                     </div>
                 </div>
             `;
         } else if (this.activeTab === "guard") {
             bodyHtml = `
-                <div class="card">
-                    <div class="card-header">
+                <div class="panel">
+                    <div class="panel-header">
                         <div>
-                            <div class="card-title">Manual Gate Guard Verification Queue (FR06 / UC09)</div>
-                            <div class="card-desc">Low-confidence ANPR reads and offline gate events routed here for manual confirmation</div>
+                            <div class="panel-title">Manual Gate Guard Verification Queue (FR06 / UC09)</div>
+                            <div class="panel-desc">Low-confidence ANPR reads and offline gate events awaiting manual override</div>
                         </div>
-                        <span class="badge ${flagged.length ? "badge-amber" : "badge-emerald"}">${flagged.length} Flagged</span>
+                        <span class="status-tag ${flagged.length ? "tag-warn" : "tag-ok"}">${flagged.length} Pending</span>
                     </div>
                     ${flagged.length ? flagged.map((l) => `
-                        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:14px; border:1px solid #fcd34d; background:#fffbeb; border-radius:10px; margin-bottom:10px; flex-wrap:wrap;">
+                        <div style="display:flex; justify-content:space-between; align-items:center; gap:12px; padding:13px 15px; border:1px solid #f3d78c; background:#fef8e7; border-radius:8px; margin-bottom:10px; flex-wrap:wrap;">
                             <div>
-                                <strong>${this.esc(l.logId)}</strong> • Gate <strong>${this.esc(l.gateId)}</strong> (${this.esc(l.direction)}, ${this.esc(l.zoneId)})<br>
-                                <span style="font-size:0.84rem;">Plate: <span class="code-chip">${this.esc(l.capturedPlate)}</span> • ANPR Confidence: <strong>${l.confidenceScore}%</strong></span>
+                                <strong>${this.esc(l.logId)}</strong> &bull; Gate <strong>${this.esc(l.gateId)}</strong> (${this.esc(l.direction)}, ${this.esc(l.zoneId)})<br>
+                                <span style="font-size:0.83rem;">Plate: ${this.plateChip(l.capturedPlate)} &bull; ANPR Confidence: <strong>${l.confidenceScore}%</strong></span>
                             </div>
                             <div class="btn-group">
                                 <button class="btn btn-sm btn-success" data-guard-approve="${l.logId}">Approve &amp; Open Barrier</button>
                                 <button class="btn btn-sm btn-danger" data-guard-deny="${l.logId}">Deny Entry</button>
                             </div>
                         </div>
-                    `).join("") : '<p style="color:#64748b;">No flagged reads waiting. Tip: Open <strong>Gate Simulator</strong> in the left sidebar and test 60% confidence to route a read here.</p>'}
+                    `).join("") : '<p style="color:var(--text-muted);">No flagged reads pending. Open <strong>Gate Simulator</strong> with 60% confidence to route a read here.</p>'}
                 </div>
             `;
         } else {
             bodyHtml = `
-                <div class="card">
-                    <div class="card-header"><div class="card-title">Issued Citations Log (${this.store.citations.length})</div></div>
+                <div class="panel">
+                    <div class="panel-header"><div class="panel-title">Issued Citations Register (${this.store.citations.length})</div></div>
                     <div class="table-wrap">
                         <table>
                             <thead><tr><th>ID</th><th>Date</th><th>Plate</th><th>Zone</th><th>Violation</th><th>Fine</th><th>Status</th></tr></thead>
@@ -1457,11 +1409,11 @@ class WebView {
                                     <tr>
                                         <td><strong>${this.esc(c.citationId)}</strong></td>
                                         <td>${this.esc(c.issuedAt)}</td>
-                                        <td><span class="code-chip">${this.esc(c.citedPlate)}</span></td>
+                                        <td>${this.plateChip(c.citedPlate)}</td>
                                         <td>${this.esc(c.zoneId)}</td>
                                         <td>${this.esc(c.violationType)}</td>
                                         <td>${this.money(c.fineAmount)}</td>
-                                        <td>${this.badgeFor(c.status)}</td>
+                                        <td>${this.statusTag(c.status)}</td>
                                     </tr>
                                 `).join("")}
                             </tbody>
@@ -1471,30 +1423,27 @@ class WebView {
             `;
         }
 
+        const quickActions = `
+            <button class="hero-action-btn ${this.activeTab === "lookup" ? "active" : ""}" data-tab="lookup" type="button">Plate Check &amp; Citation</button>
+            <button class="hero-action-btn ${this.activeTab === "guard" ? "active" : ""}" data-tab="guard" type="button">Guard Queue (${flagged.length})</button>
+            <button class="hero-action-btn" data-go-screen="gateSim" type="button">Gate Simulator</button>
+            <button class="hero-action-btn" data-go-screen="availability" type="button">Live Availability</button>
+        `;
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Enforcement Officer &amp; Gate Guard — ${this.esc(officer.fullName)}</h1>
-                    <p class="page-subtitle">Badge ${this.esc(officer.badgeNumber)} • Verify parked plates, issue digital citations, and approve flagged gate reads.</p>
-                </div>
-            </div>
+            ${this.renderAuthHero(officer, `OFFICER • Badge ${officer.badgeNumber}`, quickActions)}
 
             <div class="sub-tabs">
-                <button class="sub-tab-btn ${this.activeTab === "lookup" ? "active" : ""}" data-tab="lookup">
-                    Plate Check &amp; Citation
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "guard" ? "active" : ""}" data-tab="guard">
-                    Guard Review Queue <span class="tab-count">${flagged.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "recent" ? "active" : ""}" data-tab="recent">
-                    Recent Citations <span class="tab-count">${this.store.citations.length}</span>
-                </button>
+                <button class="sub-tab-btn ${this.activeTab === "lookup" ? "active" : ""}" data-tab="lookup">Plate Check &amp; Citation</button>
+                <button class="sub-tab-btn ${this.activeTab === "guard" ? "active" : ""}" data-tab="guard">Guard Review Queue <span class="tab-count">${flagged.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "recent" ? "active" : ""}" data-tab="recent">Recent Citations <span class="tab-count">${this.store.citations.length}</span></button>
             </div>
 
             ${bodyHtml}
         `;
 
         this.bindSubTabs();
+        this.bindQuickScreenNav();
         this.bindSampleFillPills();
 
         const lookupForm = document.getElementById("plateLookupForm");
@@ -1511,30 +1460,22 @@ class WebView {
         if (citForm) {
             citForm.addEventListener("submit", (e) => {
                 e.preventDefault();
-                const res = this.gateCtrl.issueCitation(
+                this.handleResult(this.gateCtrl.issueCitation(
                     officer,
                     document.getElementById("citPlate").value,
                     document.getElementById("citZone").value,
                     document.getElementById("citViolation").value,
                     document.getElementById("citEvidence").value
-                );
-                this.handleResult(res, "Citation Issued");
+                ), "Citation Issued");
                 this.render();
             });
         }
 
         this.root.querySelectorAll("[data-guard-approve]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                this.handleResult(this.gateCtrl.reviewFlaggedGateLog(officer, btn.dataset.guardApprove, true), "Manual Override Approved");
-                this.render();
-            });
+            btn.addEventListener("click", () => { this.handleResult(this.gateCtrl.reviewFlaggedGateLog(officer, btn.dataset.guardApprove, true), "Override Approved"); this.render(); });
         });
-
         this.root.querySelectorAll("[data-guard-deny]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                this.handleResult(this.gateCtrl.reviewFlaggedGateLog(officer, btn.dataset.guardDeny, false), "Manual Override Denied");
-                this.render();
-            });
+            btn.addEventListener("click", () => { this.handleResult(this.gateCtrl.reviewFlaggedGateLog(officer, btn.dataset.guardDeny, false), "Override Denied"); this.render(); });
         });
     }
 
@@ -1544,28 +1485,25 @@ class WebView {
         const resolved = this.store.appeals.filter((a) => !a.isPending());
 
         const bodyHtml = this.activeTab === "pending" ? `
-            <div class="card">
-                <div class="card-header">
+            <div class="panel">
+                <div class="panel-header">
                     <div>
-                        <div class="card-title">Pending Appeals Queue (FR09 / UC15)</div>
-                        <div class="card-desc">Uphold, Reduce, or Waive appealed fines with a mandatory written justification</div>
+                        <div class="panel-title">Pending Violation Appeals (FR09 / UC15)</div>
+                        <div class="panel-desc">Uphold, Reduce, or Waive fines with mandatory written justification</div>
                     </div>
-                    <span class="badge ${pending.length ? "badge-amber" : "badge-emerald"}">${pending.length} Pending</span>
+                    <span class="status-tag ${pending.length ? "tag-warn" : "tag-ok"}">${pending.length} Pending</span>
                 </div>
                 ${pending.length ? pending.map((a) => {
                     const c = this.store.findCitationById(a.citationId);
                     return `
-                        <div style="border:1px solid #e2e8f0; border-radius:12px; padding:16px; margin-bottom:14px; background:#f8fafc;">
+                        <div style="border:1px solid var(--border); border-radius:9px; padding:16px; margin-bottom:14px; background:#faf8f4;">
                             <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-bottom:8px;">
-                                <div>
-                                    <strong>${this.esc(a.appealId)}</strong> — Citation <strong>${this.esc(a.citationId)}</strong>
-                                    ${c ? `• Plate <span class="code-chip">${this.esc(c.citedPlate)}</span> • Fine: <strong>${this.money(c.fineAmount)}</strong>` : ""}
-                                </div>
-                                ${c ? (c.wasPaid ? '<span class="badge badge-violet">Already Paid (Refundable)</span>' : '<span class="badge badge-rose">Unpaid</span>') : ""}
+                                <div><strong>${this.esc(a.appealId)}</strong> &mdash; Citation <strong>${this.esc(a.citationId)}</strong> ${c ? `&bull; ${this.plateChip(c.citedPlate)} &bull; Fine: <strong>${this.money(c.fineAmount)}</strong>` : ""}</div>
+                                ${c ? (c.wasPaid ? '<span class="status-tag tag-info">Paid (Refund Eligible)</span>' : '<span class="status-tag tag-err">Unpaid</span>') : ""}
                             </div>
-                            <p style="font-size:0.86rem; margin-bottom:12px;">
+                            <p style="font-size:0.85rem; margin-bottom:12px;">
                                 <strong>Driver Reason:</strong> ${this.esc(a.reason)}<br>
-                                ${c ? `<span style="color:#64748b;">Violation: ${this.esc(c.violationType)} • Evidence: ${this.esc(c.evidenceNote)}</span>` : ""}
+                                ${c ? `<span style="color:var(--text-muted);">Violation: ${this.esc(c.violationType)} &bull; Evidence: ${this.esc(c.evidenceNote)}</span>` : ""}
                             </p>
                             <form class="adjudicate-form" data-appeal-id="${a.appealId}">
                                 <div class="form-row">
@@ -1583,18 +1521,18 @@ class WebView {
                                     </div>
                                 </div>
                                 <div class="form-group">
-                                    <label>Mandatory Reviewer Justification</label>
-                                    <input class="form-control adj-just" placeholder="Enter reason for adjudication decision..." required>
+                                    <label>Mandatory Justification</label>
+                                    <input class="form-control adj-just" placeholder="Enter official justification..." required>
                                 </div>
-                                <button class="btn btn-primary" type="submit">Confirm Decision</button>
+                                <button class="btn btn-primary" type="submit">Record Adjudication</button>
                             </form>
                         </div>
                     `;
-                }).join("") : '<p style="color:#64748b;">No pending appeals right now. (Sign in as Student <strong>stu101</strong> and appeal Citation CIT1 to test.)</p>'}
+                }).join("") : '<p style="color:var(--text-muted);">No pending appeals in queue. Sign in as Student <strong>stu101</strong> and appeal Citation CIT1 to test.</p>'}
             </div>
         ` : `
-            <div class="card">
-                <div class="card-header"><div class="card-title">Resolved Appeals Audit History (${resolved.length})</div></div>
+            <div class="panel">
+                <div class="panel-header"><div class="panel-title">Resolved Appeals Audit Log (${resolved.length})</div></div>
                 <div class="table-wrap">
                     <table>
                         <thead><tr><th>Appeal ID</th><th>Citation</th><th>Decision</th><th>Justification</th><th>Citation Status</th></tr></thead>
@@ -1605,9 +1543,9 @@ class WebView {
                                     <tr>
                                         <td><strong>${this.esc(a.appealId)}</strong></td>
                                         <td>${this.esc(a.citationId)}</td>
-                                        <td>${this.badgeFor(a.decision)}</td>
+                                        <td>${this.statusTag(a.decision)}</td>
                                         <td>${this.esc(a.reviewerJustification)}</td>
-                                        <td>${c ? this.badgeFor(c.status) : "-"}</td>
+                                        <td>${c ? this.statusTag(c.status) : "-"}</td>
                                     </tr>
                                 `;
                             }).join("") || '<tr><td colspan="5">No resolved appeals yet.</td></tr>'}
@@ -1617,44 +1555,41 @@ class WebView {
             </div>
         `;
 
+        const quickActions = `
+            <button class="hero-action-btn ${this.activeTab === "pending" ? "active" : ""}" data-tab="pending" type="button">Pending Appeals (${pending.length})</button>
+            <button class="hero-action-btn ${this.activeTab === "resolved" ? "active" : ""}" data-tab="resolved" type="button">Resolved History</button>
+            <button class="hero-action-btn" data-go-screen="availability" type="button">Live Availability</button>
+        `;
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Security Supervisor — ${this.esc(supervisor.fullName)}</h1>
-                    <p class="page-subtitle">Shift: ${this.esc(supervisor.shift)} • Review driver violation appeals fairly and record mandatory audit justifications.</p>
-                </div>
-            </div>
+            ${this.renderAuthHero(supervisor, `SUPERVISOR • ${supervisor.shift} Shift`, quickActions)}
 
             <div class="sub-tabs">
-                <button class="sub-tab-btn ${this.activeTab === "pending" ? "active" : ""}" data-tab="pending">
-                    Pending Appeals <span class="tab-count">${pending.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "resolved" ? "active" : ""}" data-tab="resolved">
-                    Resolved History <span class="tab-count">${resolved.length}</span>
-                </button>
+                <button class="sub-tab-btn ${this.activeTab === "pending" ? "active" : ""}" data-tab="pending">Pending Appeals <span class="tab-count">${pending.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "resolved" ? "active" : ""}" data-tab="resolved">Resolved History <span class="tab-count">${resolved.length}</span></button>
             </div>
 
             ${bodyHtml}
         `;
 
         this.bindSubTabs();
+        this.bindQuickScreenNav();
         this.root.querySelectorAll(".adjudicate-form").forEach((form) => {
             form.addEventListener("submit", (e) => {
                 e.preventDefault();
-                const res = this.gateCtrl.adjudicateAppeal(
+                this.handleResult(this.gateCtrl.adjudicateAppeal(
                     supervisor,
                     form.dataset.appealId,
                     form.querySelector(".adj-decision").value,
                     form.querySelector(".adj-amount").value,
                     form.querySelector(".adj-just").value
-                );
-                this.handleResult(res, "Appeal Resolved");
+                ), "Appeal Resolved");
                 this.render();
             });
         });
     }
 
-    /* --- Parking Administrator Portal --- */
+    /* --- Parking Administrator Portal (MATCHING SCREENSHOT 2) --- */
     renderAdminPortal(admin) {
         const pendingVehicles = this.store.vehicles.filter((v) => v.approvalStatus === "pending" || v.approvalStatus === "under review");
         const pol = this.store.policies;
@@ -1665,13 +1600,14 @@ class WebView {
         let bodyHtml = "";
         if (this.activeTab === "approvals") {
             bodyHtml = `
-                <div class="card">
-                    <div class="card-header">
+                ${this.renderLiveAvailabilityPanel()}
+                <div class="panel">
+                    <div class="panel-header">
                         <div>
-                            <div class="card-title">Vehicle Registration Approvals (UC03)</div>
-                            <div class="card-desc">Open pending vehicle submissions for review and approve or reject them</div>
+                            <div class="panel-title">Admin Summary &mdash; Vehicle Approvals (UC03)</div>
+                            <div class="panel-desc">Vehicles waiting for approval: <strong>${pendingVehicles.length}</strong></div>
                         </div>
-                        <span class="badge badge-amber">${pendingVehicles.length} Pending</span>
+                        <span class="status-tag ${pendingVehicles.length ? "tag-warn" : "tag-ok"}">${pendingVehicles.length} Pending</span>
                     </div>
                     <div class="table-wrap">
                         <table>
@@ -1682,10 +1618,10 @@ class WebView {
                                     return `
                                         <tr>
                                             <td><strong>${this.esc(v.vehicleId)}</strong></td>
-                                            <td><span class="code-chip">${this.esc(v.plateNumber)}</span></td>
+                                            <td>${this.plateChip(v.plateNumber)}</td>
                                             <td>${this.esc(v.vehicleType)}</td>
                                             <td>${owner ? this.esc(owner.fullName) : this.esc(v.ownerId)}</td>
-                                            <td>${this.badgeFor(v.approvalStatus)}</td>
+                                            <td>${this.statusTag(v.approvalStatus)}</td>
                                             <td>
                                                 <div class="btn-group">
                                                     ${v.approvalStatus === "pending" ? `<button class="btn btn-sm btn-secondary" data-open-veh="${v.vehicleId}">Open Review</button>` : ""}
@@ -1704,8 +1640,8 @@ class WebView {
         } else if (this.activeTab === "policies") {
             bodyHtml = `
                 <div class="grid-2">
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">Permit Fees, Fine Rates &amp; ANPR Threshold (FR11)</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Permit Fees, Fine Rates &amp; ANPR Threshold (FR11)</div></div>
                         <form id="policyForm">
                             <div class="form-row">
                                 <div class="form-group"><label>Semester Fee (EGP)</label><input class="form-control" id="pSem" type="number" min="0" value="${pol.semesterPermitFee}" required></div>
@@ -1723,20 +1659,20 @@ class WebView {
                         </form>
                     </div>
 
-                    <div class="card">
-                        <div class="card-header"><div class="card-title">Zone Capacities &amp; Gate Online Status</div></div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Zone Capacities &amp; Barrier Gates</div></div>
                         ${this.store.zones.map((z) => `
                             <form class="zone-cap-form" data-zone-id="${z.zoneId}" style="display:flex; align-items:center; justify-content:space-between; gap:10px; margin-bottom:10px;">
                                 <span style="font-weight:600; font-size:0.84rem;">${this.esc(z.zoneName)} (${z.currentOccupancy} occ)</span>
                                 <div style="display:flex; gap:8px;">
                                     <input class="form-control zone-cap-input" type="number" min="${z.currentOccupancy}" value="${z.totalCapacity}" style="width:92px;">
-                                    <button class="btn btn-sm btn-dark" type="submit">Save</button>
+                                    <button class="btn btn-sm btn-primary" type="submit">Update</button>
                                 </div>
                             </form>
                         `).join("")}
 
-                        <div style="border-top:1px solid #f1f5f9; margin-top:14px; padding-top:12px;">
-                            <div style="font-size:0.8rem; font-weight:700; color:#64748b; margin-bottom:8px;">Barrier Gate Status (Offline → Manual Guard Fallback)</div>
+                        <div style="border-top:1px solid var(--border); margin-top:14px; padding-top:12px;">
+                            <div style="font-size:0.8rem; font-weight:700; color:var(--text-muted); margin-bottom:8px;">Campus Barrier Gates (Offline &rarr; Manual Guard Fallback)</div>
                             <div class="btn-group">
                                 ${this.store.gates.map((g) => `
                                     <button class="btn btn-sm ${g.isOnline ? "btn-success" : "btn-danger"}" data-toggle-gate="${g.gateId}">
@@ -1751,13 +1687,13 @@ class WebView {
         } else if (this.activeTab === "reports") {
             bodyHtml = `
                 <div class="grid-3" style="margin-bottom:18px;">
-                    <div class="kpi-card"><div class="kpi-label">Total Campus Capacity</div><div class="kpi-value">${totalCap}</div></div>
-                    <div class="kpi-card"><div class="kpi-label">Currently Occupied</div><div class="kpi-value">${totalOcc}</div></div>
-                    <div class="kpi-card"><div class="kpi-label">Overall Utilization</div><div class="kpi-value">${totalCap ? ((totalOcc / totalCap) * 100).toFixed(1) : 0}%</div></div>
+                    <div class="kpi-box"><div class="kpi-label">Total Campus Capacity</div><div class="kpi-val">${totalCap}</div></div>
+                    <div class="kpi-box"><div class="kpi-label">Currently Occupied</div><div class="kpi-val">${totalOcc}</div></div>
+                    <div class="kpi-box"><div class="kpi-label">Overall Utilization</div><div class="kpi-val">${totalCap ? ((totalOcc / totalCap) * 100).toFixed(1) : 0}%</div></div>
                 </div>
 
-                <div class="card">
-                    <div class="card-header"><div class="card-title">Consolidated Zone Occupancy Report (UC20)</div></div>
+                <div class="panel">
+                    <div class="panel-header"><div class="panel-title">Consolidated Zone Occupancy Report (UC20)</div></div>
                     <div class="table-wrap">
                         <table>
                             <thead><tr><th>Zone</th><th>Capacity</th><th>Occupied</th><th>Free</th><th>Utilization</th><th>Entries</th><th>Exits</th></tr></thead>
@@ -1782,8 +1718,8 @@ class WebView {
                     </div>
                 </div>
 
-                <div class="card">
-                    <div class="card-header"><div class="card-title">GateLog Audit Table (${this.store.gateLogs.length})</div></div>
+                <div class="panel">
+                    <div class="panel-header"><div class="panel-title">Full GateLog Audit Register (${this.store.gateLogs.length})</div></div>
                     <div class="table-wrap">
                         <table>
                             <thead><tr><th>Log ID</th><th>Time</th><th>Gate</th><th>Dir</th><th>Zone</th><th>Plate</th><th>Confidence</th><th>Decision</th></tr></thead>
@@ -1795,9 +1731,9 @@ class WebView {
                                         <td>${this.esc(l.gateId)}</td>
                                         <td>${this.esc(l.direction)}</td>
                                         <td>${this.esc(l.zoneId)}</td>
-                                        <td><span class="code-chip">${this.esc(l.capturedPlate)}</span></td>
+                                        <td>${this.plateChip(l.capturedPlate)}</td>
                                         <td>${l.confidenceScore}%</td>
-                                        <td>${this.badgeFor(l.decision)}</td>
+                                        <td>${this.statusTag(l.decision)}</td>
                                     </tr>
                                 `).join("")}
                             </tbody>
@@ -1807,11 +1743,11 @@ class WebView {
             `;
         } else {
             bodyHtml = `
-                <div class="card">
-                    <div class="card-header">
+                <div class="panel">
+                    <div class="panel-header">
                         <div>
-                            <div class="card-title">Simulated SIS/HR Active Membership Control (X5)</div>
-                            <div class="card-desc">Deactivating a member immediately revokes their active parking permits</div>
+                            <div class="panel-title">University SIS/HR Membership Simulation (X5)</div>
+                            <div class="panel-desc">Deactivating a member revokes their active campus parking permits</div>
                         </div>
                     </div>
                     <div class="table-wrap">
@@ -1824,7 +1760,7 @@ class WebView {
                                         <td><strong>${this.esc(m.fullName)}</strong></td>
                                         <td>${this.esc(m.memberType)}</td>
                                         <td>${this.esc(m.department)}</td>
-                                        <td>${m.isActive ? '<span class="badge badge-emerald">Active</span>' : '<span class="badge badge-rose">Inactive</span>'}</td>
+                                        <td>${m.isActive ? '<span class="status-tag tag-ok">Active</span>' : '<span class="status-tag tag-err">Inactive</span>'}</td>
                                         <td>
                                             <button class="btn btn-sm ${m.isActive ? "btn-danger" : "btn-success"}" data-toggle-sis="${m.ssoId}">
                                                 ${m.isActive ? "Mark Inactive" : "Reactivate"}
@@ -1839,33 +1775,29 @@ class WebView {
             `;
         }
 
+        const quickActions = `
+            <button class="hero-action-btn ${this.activeTab === "policies" ? "active" : ""}" data-tab="policies" type="button">Admin &amp; Policies</button>
+            <button class="hero-action-btn" data-go-screen="gateSim" type="button">Gates &amp; Logs</button>
+            <button class="hero-action-btn" data-go-screen="availability" type="button">Live Availability</button>
+            <button class="hero-action-btn ${this.activeTab === "sishr" ? "active" : ""}" data-tab="sishr" type="button">SIS/HR Status</button>
+        `;
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Parking Administrator — ${this.esc(admin.fullName)}</h1>
-                    <p class="page-subtitle">Approve vehicles, configure campus parking policies &amp; ANPR thresholds, and monitor consolidated occupancy.</p>
-                </div>
-            </div>
+            ${this.renderAuthHero(admin, `ADMIN • ${admin.adminLevel}`, quickActions)}
 
             <div class="sub-tabs">
-                <button class="sub-tab-btn ${this.activeTab === "approvals" ? "active" : ""}" data-tab="approvals">
-                    Vehicle Approvals <span class="tab-count">${pendingVehicles.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "policies" ? "active" : ""}" data-tab="policies">
-                    Policies &amp; Gates
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "reports" ? "active" : ""}" data-tab="reports">
-                    Occupancy &amp; GateLogs <span class="tab-count">${this.store.gateLogs.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "sishr" ? "active" : ""}" data-tab="sishr">
-                    SIS/HR Status
-                </button>
+                <button class="sub-tab-btn ${this.activeTab === "approvals" ? "active" : ""}" data-tab="approvals">Dashboard &amp; Approvals <span class="tab-count">${pendingVehicles.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "policies" ? "active" : ""}" data-tab="policies">Policies &amp; Gates</button>
+                <button class="sub-tab-btn ${this.activeTab === "reports" ? "active" : ""}" data-tab="reports">Occupancy &amp; GateLogs <span class="tab-count">${this.store.gateLogs.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "sishr" ? "active" : ""}" data-tab="sishr">SIS/HR Status</button>
             </div>
 
             ${bodyHtml}
         `;
 
         this.bindSubTabs();
+        this.bindQuickScreenNav();
+
         this.root.querySelectorAll("[data-open-veh]").forEach((btn) => {
             btn.addEventListener("click", () => { this.handleResult(this.permitCtrl.openVehicleForReview(btn.dataset.openVeh), "Under Review"); this.render(); });
         });
@@ -1901,7 +1833,7 @@ class WebView {
         });
 
         this.root.querySelectorAll("[data-toggle-gate]").forEach((btn) => {
-            btn.addEventListener("click", () => { this.handleResult(this.permitCtrl.toggleGateOnline(btn.dataset.toggleGate), "Gate Updated"); this.render(); });
+            btn.addEventListener("click", () => { this.handleResult(this.permitCtrl.toggleGateOnline(btn.dataset.toggleGate), "Gate Status Updated"); this.render(); });
         });
 
         this.root.querySelectorAll("[data-toggle-sis]").forEach((btn) => {
@@ -1917,30 +1849,27 @@ class WebView {
         let bodyHtml = "";
         if (this.activeTab === "refunds") {
             bodyHtml = `
-                <div class="card">
-                    <div class="card-header">
-                        <div>
-                            <div class="card-title">Appealed Paid Citations Awaiting Refund (UC17)</div>
-                            <div class="card-desc">Process partial or full refunds via Payment Gateway for reduced/waived paid citations</div>
-                        </div>
-                        <span class="badge ${pendingRefunds.length ? "badge-violet" : "badge-emerald"}">${pendingRefunds.length} Pending</span>
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">Appealed Paid Citations Awaiting Refund (UC17)</div>
+                        <span class="status-tag ${pendingRefunds.length ? "tag-info" : "tag-ok"}">${pendingRefunds.length} Pending</span>
                     </div>
                     ${pendingRefunds.length ? pendingRefunds.map((c) => {
                         const tx = this.store.findPaidTransactionByRef(c.citationId);
                         const suggested = c.originalFineAmount - c.fineAmount;
                         return `
-                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 0; border-bottom:1px solid #f1f5f9;">
-                                <div><strong>${this.esc(c.citationId)}</strong> (${this.esc(c.status)}) • Suggested Refund: <strong>${this.money(suggested)}</strong></div>
-                                ${tx ? `<button class="btn btn-sm btn-primary" data-quick-refund="${tx.transactionId}" data-refund-amt="${suggested}">Refund ${this.money(suggested)}</button>` : ""}
+                            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; padding:12px 0; border-bottom:1px solid var(--border);">
+                                <div><strong>${this.esc(c.citationId)}</strong> (${this.esc(c.status)}) &bull; Suggested Refund: <strong>${this.money(suggested)}</strong></div>
+                                ${tx ? `<button class="btn btn-sm btn-primary" data-quick-refund="${tx.transactionId}" data-refund-amt="${suggested}">Process ${this.money(suggested)} Refund</button>` : ""}
                             </div>
                         `;
-                    }).join("") : '<p style="color:#64748b;">No appealed paid citations awaiting refund right now.</p>'}
+                    }).join("") : '<p style="color:var(--text-muted);">No appealed paid citations awaiting refund right now.</p>'}
                 </div>
             `;
         } else if (this.activeTab === "logs") {
             bodyHtml = `
-                <div class="card">
-                    <div class="card-header"><div class="card-title">Payment &amp; Refund Transaction Logs (${this.store.transactions.length})</div></div>
+                <div class="panel">
+                    <div class="panel-header"><div class="panel-title">Transaction Audit Register (${this.store.transactions.length})</div></div>
                     <div class="table-wrap">
                         <table>
                             <thead><tr><th>Tx ID</th><th>Date</th><th>User</th><th>Type</th><th>Ref</th><th>Paid</th><th>Refunded</th><th>Status</th><th>Action</th></tr></thead>
@@ -1956,7 +1885,7 @@ class WebView {
                                             <td>${this.esc(t.referenceId)}</td>
                                             <td>${this.money(t.amount)}</td>
                                             <td>${this.money(t.refundedAmount)}</td>
-                                            <td>${this.badgeFor(t.status)}</td>
+                                            <td>${this.statusTag(t.status)}</td>
                                             <td>${canRef ? `<button class="btn btn-sm btn-warning" data-open-refund="${t.transactionId}">Refund</button>` : "-"}</td>
                                         </tr>
                                     `;
@@ -1969,48 +1898,42 @@ class WebView {
         } else {
             bodyHtml = `
                 <div class="grid-3">
-                    <div class="kpi-card"><div class="kpi-label">Permits Revenue</div><div class="kpi-value">${this.money(summary.permitRev)}</div></div>
-                    <div class="kpi-card"><div class="kpi-label">Visitor Passes Revenue</div><div class="kpi-value">${this.money(summary.visitorRev)}</div></div>
-                    <div class="kpi-card"><div class="kpi-label">Fines Revenue</div><div class="kpi-value">${this.money(summary.fineRev)}</div></div>
+                    <div class="kpi-box"><div class="kpi-label">Permits Revenue</div><div class="kpi-val">${this.money(summary.permitRev)}</div></div>
+                    <div class="kpi-box"><div class="kpi-label">Visitor Passes Revenue</div><div class="kpi-val">${this.money(summary.visitorRev)}</div></div>
+                    <div class="kpi-box"><div class="kpi-label">Fines Revenue</div><div class="kpi-val">${this.money(summary.fineRev)}</div></div>
                 </div>
             `;
         }
 
+        const quickActions = `
+            <button class="hero-action-btn ${this.activeTab === "refunds" ? "active" : ""}" data-tab="refunds" type="button">Refund Queue (${pendingRefunds.length})</button>
+            <button class="hero-action-btn ${this.activeTab === "logs" ? "active" : ""}" data-tab="logs" type="button">Transaction Logs</button>
+            <button class="hero-action-btn ${this.activeTab === "summary" ? "active" : ""}" data-tab="summary" type="button">Revenue Breakdown</button>
+        `;
+
         this.root.innerHTML = `
-            <div class="page-header">
-                <div>
-                    <h1 class="page-title">Finance Staff — ${this.esc(financeUser.fullName)} (S6)</h1>
-                    <p class="page-subtitle">Audit campus parking transactions, process gateway refunds (UC17), and track net parking revenue (FR10).</p>
-                </div>
-            </div>
+            ${this.renderAuthHero(financeUser, "FINANCE STAFF • Actor S6", quickActions)}
 
             <div class="grid-3" style="margin-bottom:20px;">
-                <div class="kpi-card"><div class="kpi-label">Gross Revenue</div><div class="kpi-value">${this.money(summary.totalRev)}</div></div>
-                <div class="kpi-card"><div class="kpi-label">Total Refunds (${summary.refundCount})</div><div class="kpi-value" style="color:#e11d48;">${this.money(summary.totalRef)}</div></div>
-                <div class="kpi-card"><div class="kpi-label">Net Revenue</div><div class="kpi-value" style="color:#059669;">${this.money(summary.netRev)}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Gross Revenue</div><div class="kpi-val">${this.money(summary.totalRev)}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Total Refunds (${summary.refundCount})</div><div class="kpi-val" style="color:#b42334;">${this.money(summary.totalRef)}</div></div>
+                <div class="kpi-box"><div class="kpi-label">Net Revenue</div><div class="kpi-val" style="color:#146c43;">${this.money(summary.netRev)}</div></div>
             </div>
 
             <div class="sub-tabs">
-                <button class="sub-tab-btn ${this.activeTab === "refunds" ? "active" : ""}" data-tab="refunds">
-                    Refund Queue <span class="tab-count">${pendingRefunds.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "logs" ? "active" : ""}" data-tab="logs">
-                    Transaction Logs <span class="tab-count">${this.store.transactions.length}</span>
-                </button>
-                <button class="sub-tab-btn ${this.activeTab === "summary" ? "active" : ""}" data-tab="summary">
-                    Revenue Breakdown
-                </button>
+                <button class="sub-tab-btn ${this.activeTab === "refunds" ? "active" : ""}" data-tab="refunds">Refund Queue <span class="tab-count">${pendingRefunds.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "logs" ? "active" : ""}" data-tab="logs">Transaction Logs <span class="tab-count">${this.store.transactions.length}</span></button>
+                <button class="sub-tab-btn ${this.activeTab === "summary" ? "active" : ""}" data-tab="summary">Revenue Breakdown</button>
             </div>
 
             ${bodyHtml}
         `;
 
         this.bindSubTabs();
+        this.bindQuickScreenNav();
+
         this.root.querySelectorAll("[data-quick-refund]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                this.handleResult(this.gateCtrl.processRefund(btn.dataset.quickRefund, btn.dataset.refundAmt), "Refund Processed");
-                this.render();
-            });
+            btn.addEventListener("click", () => { this.handleResult(this.gateCtrl.processRefund(btn.dataset.quickRefund, btn.dataset.refundAmt), "Refund Processed"); this.render(); });
         });
 
         this.root.querySelectorAll("[data-open-refund]").forEach((btn) => {
@@ -2020,10 +1943,7 @@ class WebView {
                 const remaining = tx.amount - tx.refundedAmount;
                 this.openModal(`Process Refund (${tx.transactionId})`, `
                     <form id="modalRefundForm">
-                        <div class="form-group">
-                            <label>Refund Amount (Max ${this.money(remaining)})</label>
-                            <input class="form-control" id="refAmtInput" type="number" min="1" max="${remaining}" step="0.5" value="${remaining}" required>
-                        </div>
+                        <div class="form-group"><label>Refund Amount (Max ${this.money(remaining)})</label><input class="form-control" id="refAmtInput" type="number" min="1" max="${remaining}" step="0.5" value="${remaining}" required></div>
                         <button class="btn btn-warning" type="submit">Confirm Refund</button>
                     </form>
                 `, (body) => {
@@ -2041,10 +1961,13 @@ class WebView {
 
     bindSubTabs() {
         this.root.querySelectorAll("[data-tab]").forEach((btn) => {
-            btn.addEventListener("click", () => {
-                this.activeTab = btn.dataset.tab;
-                this.render();
-            });
+            btn.addEventListener("click", () => { this.activeTab = btn.dataset.tab; this.render(); });
+        });
+    }
+
+    bindQuickScreenNav() {
+        this.root.querySelectorAll("[data-go-screen]").forEach((btn) => {
+            btn.addEventListener("click", () => { this.activeScreen = btn.dataset.goScreen; this.render(); });
         });
     }
 
