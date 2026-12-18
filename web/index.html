@@ -7,7 +7,7 @@
     <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-    <!-- Tier 1: Institutional Utility Bar -->
+    <!-- Tier 1: Institutional Utility Bar (NFR1, NFR2, A11) -->
     <div class="uni-utility-bar">
         <div class="uni-container utility-inner">
             <div class="utility-left">
@@ -16,7 +16,13 @@
                 <span>Faculty of Computing &amp; Artificial Intelligence (FCAI)</span>
             </div>
             <div class="utility-right">
-                <span>Smart Campus Parking &amp; Permit Management System</span>
+                <span class="utility-pill" id="utilityClockPill" title="A11 / NFR2: Campus parking lots operate 07:30–17:00; Web Portal operates 24/7">
+                    <span class="live-dot" id="utilityClockDot"></span>
+                    <span id="utilityClockText">--:--:--</span>
+                    <span class="utility-sep-light">|</span>
+                    <span id="utilityHoursStatus">Lots 07:30–17:00 &bull; Portal 24/7</span>
+                </span>
+                <span class="utility-metric" id="utilityRenderMetric" title="NFR1: Web portal page load time must be under 2 seconds">Render: -- ms (&lt;2s)</span>
                 <span class="utility-dot">&bull;</span>
                 <button class="utility-reset-btn" id="navResetBtn" type="button">Reset Demo</button>
             </div>

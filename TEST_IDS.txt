@@ -1,0 +1,97 @@
+========================================================================
+   CAIRO UNIVERSITY (FCAI) - SCPMS TEST IDs & DEMO CHEAT SHEET
+========================================================================
+
+------------------------------------------------------------------------
+1. LOGIN ACCOUNTS (No passwords - SSO / One-Time Token only, NFR5)
+------------------------------------------------------------------------
+  Student (Active)        : stu101        (Ahmed Ali)
+  Student (Inactive)      : stu999        (Omar Graduated - tests AT-02 denial)
+  Staff / Faculty Host    : stf201        (Dr. Mona Hassan)
+  External Visitor        : VIS-TOKEN-01  (Khaled Guest - use Visitor tab)
+  Enforcement Officer     : off301        (Officer Tarek)
+  Security Supervisor     : sup401        (Supervisor Hany)
+  Parking Administrator   : adm501        (Admin Sara)
+  Finance Staff           : fin601        (Nadia Finance)
+
+  Invalid Visitor Token   : EXPIRED-999   (tests AT-03 rejection)
+
+------------------------------------------------------------------------
+2. VEHICLES, LICENSE PLATES & QR CODES
+------------------------------------------------------------------------
+  V1 | Plate: ABC123   | Car        | Owner: stu101 | Status: Approved
+  V2 | Plate: STF456   | Car        | Owner: stf201 | Status: Approved
+  V3 | Plate: CAI909   | Motorcycle | Owner: stu101 | Status: Pending (Admin reviews)
+
+  P1 | Permit (Semester) | Plate: ABC123 | QR: QR-P1-ACTIVE   | Status: Active
+  P2 | Permit (Faculty)  | Plate: STF456 | QR: Expired        | Status: Expired (test Renew)
+
+  Extra Sample Plates for Testing:
+    Unregistered Plate : UNREG999
+    New Car / Moto     : CAI-450 , MOTO-77
+    Guest Visitor      : GST-200 , VIS-777
+    Invalid QR Code    : QR-INVALID-000
+
+------------------------------------------------------------------------
+3. PARKING ZONES & GATES
+------------------------------------------------------------------------
+  Z1 | Zone A - Main Engineering Lot | 200 cap | 50 occ | 150 free | General
+  Z2 | Zone B - Faculty & Staff Lot  | 100 cap | 20 occ |  80 free | Faculty-Only
+  Z3 | Zone C - Visitor East Lot     |  80 cap | 10 occ |  70 free | General/Visitor
+
+  G1 | North Main Entry   | Entry | Zone Z1 | Online | Threshold: 85%
+  G2 | North Main Exit    | Exit  | Zone Z1 | Online | Threshold: 85%
+  G3 | Faculty Entry Gate | Entry | Zone Z2 | Online | Threshold: 85%
+  G4 | Visitor Entry Gate | Entry | Zone Z3 | Online | Threshold: 85%
+
+------------------------------------------------------------------------
+4. SEEDED CITATION, LOG & TRANSACTION
+------------------------------------------------------------------------
+  Citation CIT1 : Plate ABC123 | 200.00 EGP | Status: issued (unpaid)
+                  Violation: Parked in Faculty-Only Zone (Zone Z2)
+                  Evidence : photo_z2_lot.jpg
+                  (Use stu101 to Appeal or Pay, sup401 to Reduce/Waive)
+
+  Gate Log LOG1 : Plate ABC123 | Gate G1 (Entry, Z1) | 96% | Approved (P1)
+  Transaction TX1: 500.00 EGP  | Permit P1 | Paid (User U1 / stu101)
+
+------------------------------------------------------------------------
+5. GATE SIMULATOR QUICK TEST CASES
+------------------------------------------------------------------------
+  Valid Entry (AT-08)       : Gate G1 | Entry | ANPR | ABC123   | 95% -> APPROVED (Z1: 150->149)
+  Valid Exit  (AT-07)       : Gate G2 | Exit  | ANPR | ABC123   | 100%-> APPROVED (Z1: 149->150)
+  Valid QR Scan (AT-08)     : Gate G1 | Entry | QR   | QR-P1-ACTIVE   -> APPROVED
+  Unregistered (AT-09)      : Gate G1 | Entry | ANPR | UNREG999 | 95% -> DENIED (Barrier stays closed)
+  Expired Permit (AT-09)    : Gate G1 | Entry | ANPR | STF456   | 95% -> DENIED
+  Faculty-Only Denied       : Gate G3 | Entry | ANPR | ABC123   | 95% -> DENIED (Student in Z2)
+  Low Confidence (AT-10)    : Gate G1 | Entry | ANPR | ABC123   | 60% -> FLAGGED for Guard (off301)
+  Offline Gate (C5 / UC10)  : Set G1 Offline -> Entry goes to Guard & Zone A shows ESTIMATED
+
+------------------------------------------------------------------------
+6. AUTOMATED ACCEPTANCE TEST IDs (Section 10)
+------------------------------------------------------------------------
+  AT-01 (FR01)      : Active member (stu101) SSO login succeeds
+  AT-02 (FR01)      : Inactive member (stu999) login is denied
+  AT-07 (FR04)      : Zone Z1 occupancy updates on ABC123 entry (149) & exit (150)
+  AT-08 (FR05)      : Valid permit ABC123 (95%) opens barrier & logs Approved
+  AT-09 (FR05)      : Unregistered plate UNREG999 keeps barrier closed & logs Denied
+  AT-10 (FR06)      : Low confidence read (60% < 85%) flags GateLog for Guard review
+  AT-12 & AT-13     : Student appeals CIT1 (200 EGP); Supervisor reduces fine to 100 EGP
+                      (Web suite runs all 7; Python CLI suite runs AT-01..AT-10)
+
+------------------------------------------------------------------------
+7. NON-FUNCTIONAL TIMING TARGETS (Phase 1 & Phase 2)
+------------------------------------------------------------------------
+  NFR1         : Gate validation <= 1.5s | Web page load < 2s | 500 tx / 15 min
+  NFR2 / A11   : Lots open 07:30 AM - 05:00 PM (99.8%) | Web Portal 24/7 (99.5%)
+  NFR3 / UC10  : Occupancy update <= 5s | Live UI refresh 1s | Offline = ESTIMATED
+  Glossary 4.1 : Digital QR code rolling 60-second display validity window
+
+------------------------------------------------------------------------
+8. HOW TO RUN
+------------------------------------------------------------------------
+  Compile C++ App     : build.bat
+  Run C++ Console App : scpms.exe
+  Run Python Tests    : python -m unittest discover -s tests -v
+  Open Web Prototype  : Double-click web/index.html
+========================================================================

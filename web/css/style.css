@@ -117,6 +117,108 @@ body {
     color: rgba(203, 213, 225, 0.45);
 }
 
+.utility-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 9px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    color: #e2e8f0;
+    font-size: 0.71rem;
+    font-weight: 600;
+}
+
+.utility-sep-light {
+    color: rgba(203, 213, 225, 0.35);
+}
+
+.utility-metric {
+    font-family: var(--font-mono);
+    font-size: 0.69rem;
+    color: #93c5fd;
+    background: rgba(59, 130, 246, 0.14);
+    border: 1px solid rgba(147, 197, 253, 0.22);
+    padding: 2px 7px;
+    border-radius: 5px;
+}
+
+.live-dot.closed-dot {
+    background: #f59e0b;
+}
+
+.live-dot.closed-dot::after {
+    background: rgba(245, 158, 11, 0.45);
+}
+
+.nfr-sla-strip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 18px;
+    padding: 10px 14px;
+    background: #ffffff;
+    border: 1px solid var(--border);
+    border-left: 3.5px solid var(--gold-500);
+    border-radius: 9px;
+    font-size: 0.76rem;
+    color: var(--text-body);
+    box-shadow: var(--shadow-sm);
+}
+
+.nfr-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #f5f2eb;
+    border: 1px solid #e2dac9;
+    font-size: 0.72rem;
+    font-weight: 700;
+    color: var(--navy-900);
+}
+
+.nfr-chip strong {
+    color: #146c43;
+}
+
+.qr-ttl-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: 7px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #eef4fb;
+    border: 1px solid #d2e0f3;
+    color: #1d4e89;
+    font-family: var(--font-mono);
+    font-size: 0.71rem;
+    font-weight: 700;
+}
+
+.gate-sla-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+    padding-top: 9px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 0.73rem;
+    color: #94a3b8;
+    font-family: var(--font-mono);
+}
+
+.gate-sla-ok {
+    color: #6ee7b7;
+    font-weight: 700;
+}
+
 .utility-reset-btn {
     background: none;
     border: none;
