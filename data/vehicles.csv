@@ -1,0 +1,3 @@
+vehicleId,plateNumber,vehicleType,approvalStatus,ownerId
+V1,ABC123,Car,approved,U1
+V2,STF456,Car,approved,U3

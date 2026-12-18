@@ -1,0 +1,3 @@
+passType,passId,qrCode,validFrom,validUntil,status,extra1,extra2,extra3,extra4,extra5
+ParkingPermit,P1,QR-P1-2027-12-18,2026-12-18,2027-12-18,active,Semester,0,V1,U1,ABC123
+ParkingPermit,P2,QR-P2-2026-11-13,2025-11-13,2026-11-13,expired,Faculty,1,V2,U3,STF456

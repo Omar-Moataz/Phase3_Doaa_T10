@@ -1,0 +1,5 @@
+gateId,locationName,direction,isOnline,confidenceThreshold,zoneId
+G1,North Main Entry,Entry,1,85.00,Z1
+G2,North Main Exit,Exit,1,85.00,Z1
+G3,Faculty Entry Gate,Entry,1,85.00,Z2
+G4,Visitor Entry Gate,Entry,1,85.00,Z3

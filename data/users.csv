@@ -1,0 +1,8 @@
+classType,userId,fullName,email,phoneNumber,extra1,extra2,extra3,extra4
+UniversityMember,U1,Ahmed Ali,ahmed.ali@cu.edu.eg,01000000001,stu101,Student,Computer Science,1
+UniversityMember,U2,Omar Graduated,omar.grad@cu.edu.eg,01000000002,stu999,Student,Information Systems,0
+UniversityMember,U3,Dr. Mona Hassan,mona.hassan@cu.edu.eg,01000000003,stf201,Staff,Software Engineering,1
+Visitor,U4,Khaled Guest,khaled.guest@gmail.com,01000000004,VIS-TOKEN-01,2027-12-18,,
+EnforcementOfficer,U5,Officer Tarek,tarek.sec@cu.edu.eg,01000000005,off301,Z1,,
+SecuritySupervisor,U6,Supervisor Hany,hany.sup@cu.edu.eg,01000000006,Morning,,,
+ParkingAdministrator,U7,Admin Sara,sara.admin@cu.edu.eg,01000000007,Senior,,,

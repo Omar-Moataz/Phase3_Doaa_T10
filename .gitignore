@@ -1,0 +1,18 @@
+# Python bytecode & cache
+__pycache__/
+*.pyc
+*.pyo
+
+# C++ object & intermediate build files
+*.o
+*.obj
+*.d
+
+# OS & editor temporary files
+.DS_Store
+Thumbs.db
+desktop.ini
+*.tmp
+*.log
+.vscode/
+.idea/

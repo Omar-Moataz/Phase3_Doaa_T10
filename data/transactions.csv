@@ -1,0 +1,2 @@
+transactionId,amount,paymentType,status,paidAt,referenceId,userId,refundedAmount
+TX1,500.00,Permit,Paid,2026-12-18,P1,U1,0.00
