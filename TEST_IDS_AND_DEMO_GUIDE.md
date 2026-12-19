@@ -1,6 +1,6 @@
 # SCPMS — Test IDs, Seeded Credentials & Demo Cheat Sheet
 
-Quick reference for testing and demonstrating the **Smart Campus Parking & Permit Management System (SCPMS)** — both the **C++17 Console Application (`scpms.exe`)** and the **Web Prototype (`web/index.html`)**.
+Quick reference for testing and demonstrating the **Smart Campus Parking & Permit Management System (SCPMS)** — both the **C++17 Console Application (`scpms.exe`)** and the **Web Prototype (`web/scpms.html`)**.
 
 ---
 
@@ -126,4 +126,4 @@ Zero local passwords are stored (NFR5). Use these IDs directly to sign in:
   ```
   *(If using MSYS2 Python directly: `C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v`)*
 - **Open Offline Web Prototype:**
-  Double-click `web/index.html` in any browser, then open **Acceptance Tests** in the navbar and click **Run All Acceptance Tests** (`7/7 PASS`).
+  Double-click `web/scpms.html` in any browser, then open **System Tests** in the navbar and click **Run All 18 Acceptance Tests** (`18/18 PASS`).

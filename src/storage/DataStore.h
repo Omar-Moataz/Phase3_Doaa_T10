@@ -67,6 +67,7 @@ private:
     int passCount;
 
     ParkingZone zones[MAX_ZONES];
+    bool zoneCounterOnline[MAX_ZONES];
     int zoneCount;
 
     Gate gates[MAX_GATES];
@@ -131,6 +132,15 @@ public:
 
     void refreshPermitExpirations();
     void deactivateMemberPermits(const std::string& memberId);
+    int purgeClosedVisitors();
+
+    bool isZoneCounterOnline(const std::string& zoneId) const;
+    bool setZoneCounterOnline(const std::string& zoneId, bool online);
+    bool isZoneEstimated(const std::string& zoneId) const;
+    int countUsersByRole(const std::string& roleName) const;
+
+    bool exportOccupancyReportCsv(const std::string& filename) const;
+    bool exportFinancialReportCsv(const std::string& filename) const;
 
     // Array add / access methods
     bool addUser(User* user);

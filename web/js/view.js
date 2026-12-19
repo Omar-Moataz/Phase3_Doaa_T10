@@ -155,49 +155,72 @@ class WebView {
     }
 
     renderBarrierSvg(outcome) {
-        // Minimalist 2D line-art SVG barrier schematic matching reference mockup
+        // Minimalist 2D line-art SVG barrier schematic with event-driven micro-animations
         if (outcome === "approved") {
             return `
-                <svg viewBox="0 0 220 92" width="220" height="92" aria-label="Barrier Open">
-                    <line x1="20" y1="80" x2="200" y2="80" stroke="#94A3B8" stroke-width="1.5"/>
-                    <rect x="64" y="64" width="94" height="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2"/>
-                    <rect x="34" y="34" width="18" height="46" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
-                    <circle cx="43" cy="44" r="4" fill="#10B981" stroke="#047857" stroke-width="1"/>
-                    <g transform="translate(46,44) rotate(-28)">
-                        <rect x="0" y="-4" width="108" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
-                        <rect x="14" y="-3.5" width="12" height="7" fill="#10B981"/>
-                        <rect x="42" y="-3.5" width="12" height="7" fill="#10B981"/>
-                        <rect x="70" y="-3.5" width="12" height="7" fill="#10B981"/>
+                <svg viewBox="0 0 240 124" width="240" height="124" aria-label="Barrier Open">
+                    <line x1="20" y1="110" x2="220" y2="110" stroke="#94A3B8" stroke-width="1.5"/>
+                    <rect x="64" y="94" width="110" height="12" rx="2" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+                    <rect x="34" y="66" width="18" height="44" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+                    <circle cx="43" cy="76" r="4" fill="#10B981" stroke="#047857" stroke-width="1"/>
+                    <g class="barrier-arm-group barrier-open-anim" style="transform-origin: 46px 76px;">
+                        <rect x="46" y="72" width="76" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
+                        <rect x="58" y="72.5" width="10" height="7" fill="#10B981"/>
+                        <rect x="78" y="72.5" width="10" height="7" fill="#10B981"/>
+                        <rect x="98" y="72.5" width="10" height="7" fill="#10B981"/>
                     </g>
-                    <path d="M150 62 L150 22 M146 27 L150 21 L154 27" fill="none" stroke="#047857" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+                    <g class="barrier-car-pass">
+                        <rect x="118" y="88" width="42" height="14" rx="3" fill="#14452F" stroke="#0F3524" stroke-width="1"/>
+                        <rect x="125" y="82" width="24" height="8" rx="2" fill="#14452F"/>
+                        <circle cx="127" cy="103" r="3.5" fill="#1E2421"/>
+                        <circle cx="151" cy="103" r="3.5" fill="#1E2421"/>
+                    </g>
+                    <path d="M188 92 L188 46 M183 52 L188 45 L193 52" fill="none" stroke="#047857" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
             `;
         }
         if (outcome === "flagged") {
             return `
-                <svg viewBox="0 0 220 92" width="220" height="92" aria-label="Manual Guard Review">
-                    <line x1="20" y1="80" x2="200" y2="80" stroke="#94A3B8" stroke-width="1.5"/>
-                    <rect x="64" y="64" width="94" height="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2"/>
-                    <rect x="34" y="34" width="18" height="46" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
-                    <circle cx="43" cy="44" r="4" fill="#D97706" stroke="#B45309" stroke-width="1"/>
-                    <rect x="46" y="40" width="112" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
-                    <rect x="62" y="40.5" width="12" height="7" fill="#D97706"/>
-                    <rect x="92" y="40.5" width="12" height="7" fill="#D97706"/>
-                    <rect x="122" y="40.5" width="12" height="7" fill="#D97706"/>
-                    <text x="172" y="49" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#B45309">GUARD</text>
+                <svg viewBox="0 0 240 124" width="240" height="124" aria-label="Manual Guard Review">
+                    <line x1="20" y1="110" x2="220" y2="110" stroke="#94A3B8" stroke-width="1.5"/>
+                    <rect x="64" y="94" width="110" height="12" rx="2" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+                    <rect x="34" y="66" width="18" height="44" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+                    <circle class="barrier-guard-lamp" cx="43" cy="76" r="4" fill="#D97706" stroke="#B45309" stroke-width="1" style="transform-origin: 43px 76px;"/>
+                    <rect x="46" y="72" width="102" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
+                    <rect x="60" y="72.5" width="12" height="7" fill="#D97706"/>
+                    <rect x="86" y="72.5" width="12" height="7" fill="#D97706"/>
+                    <rect x="112" y="72.5" width="12" height="7" fill="#D97706"/>
+                    <text x="158" y="80" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#B45309">GUARD</text>
+                </svg>
+            `;
+        }
+        if (outcome === "denied") {
+            return `
+                <svg viewBox="0 0 240 124" width="240" height="124" aria-label="Barrier Closed — Access Denied">
+                    <line x1="20" y1="110" x2="220" y2="110" stroke="#94A3B8" stroke-width="1.5"/>
+                    <rect x="64" y="94" width="110" height="12" rx="2" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+                    <rect x="34" y="66" width="18" height="44" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+                    <circle cx="43" cy="76" r="4" fill="#DC2626" stroke="#B91C1C" stroke-width="1"/>
+                    <g class="barrier-arm-group barrier-deny-anim" style="transform-origin: 46px 76px;">
+                        <rect x="46" y="72" width="102" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
+                        <rect x="60" y="72.5" width="12" height="7" fill="#DC2626"/>
+                        <rect x="86" y="72.5" width="12" height="7" fill="#DC2626"/>
+                        <rect x="112" y="72.5" width="12" height="7" fill="#DC2626"/>
+                    </g>
+                    <text x="158" y="80" font-family="system-ui, sans-serif" font-size="11" font-weight="700" fill="#B91C1C">LOCKED</text>
                 </svg>
             `;
         }
         return `
-            <svg viewBox="0 0 220 92" width="220" height="92" aria-label="Barrier Closed">
-                <line x1="20" y1="80" x2="200" y2="80" stroke="#94A3B8" stroke-width="1.5"/>
-                <rect x="64" y="64" width="94" height="12" fill="#F8FAFC" stroke="#94A3B8" stroke-width="1.2"/>
-                <rect x="34" y="34" width="18" height="46" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
-                <circle cx="43" cy="44" r="4" fill="#DC2626" stroke="#B91C1C" stroke-width="1"/>
-                <rect x="46" y="40" width="112" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
-                <rect x="62" y="40.5" width="12" height="7" fill="#DC2626"/>
-                <rect x="92" y="40.5" width="12" height="7" fill="#DC2626"/>
-                <rect x="122" y="40.5" width="12" height="7" fill="#DC2626"/>
+            <svg viewBox="0 0 240 124" width="240" height="124" aria-label="Barrier Standby">
+                <line x1="20" y1="110" x2="220" y2="110" stroke="#94A3B8" stroke-width="1.5"/>
+                <rect x="64" y="94" width="110" height="12" rx="2" fill="#F8FAFC" stroke="#CBD5E1" stroke-width="1.2"/>
+                <rect x="34" y="66" width="18" height="44" rx="2" fill="#E2E8F0" stroke="#334155" stroke-width="1.5"/>
+                <circle cx="43" cy="76" r="4" fill="#94A3B8" stroke="#475569" stroke-width="1"/>
+                <rect x="46" y="72" width="102" height="8" rx="2" fill="#FFFFFF" stroke="#1E2421" stroke-width="1.3"/>
+                <rect x="60" y="72.5" width="12" height="7" fill="#94A3B8"/>
+                <rect x="86" y="72.5" width="12" height="7" fill="#94A3B8"/>
+                <rect x="112" y="72.5" width="12" height="7" fill="#94A3B8"/>
             </svg>
         `;
     }
@@ -328,6 +351,9 @@ class WebView {
             case "tests": this.renderSystemTests(); break;
             default: this.renderSignIn();
         }
+        this.root.classList.remove("view-animate");
+        void this.root.offsetWidth;
+        this.root.classList.add("view-animate");
         this.lastRenderMs = Number((performance.now() - t0).toFixed(2));
     }
 
@@ -1953,7 +1979,7 @@ class WebView {
                                 ? `Gate: <strong class="mono">${this.esc(res.gateId)}</strong> &mdash; ${this.esc(res.direction)} | Plate: <strong class="mono">${this.esc(this.plateText(res.plate || "—"))}</strong> | Mode: <strong>${this.esc(res.mode)}</strong>`
                                 : "Select a gate and press Process Gate Check to verify access."}
                         </p>
-                        <div class="barrier-schematic">${this.renderBarrierSvg(res ? res.outcome : "closed")}</div>
+                        <div class="barrier-schematic">${this.renderBarrierSvg(res ? res.outcome : "standby")}</div>
                         <div class="latency-bar">
                             <span>${res ? `${res.latencyMs} ms (&lt; 1500 ms NFR1)` : "Ready (&lt; 1500 ms target — NFR1)"}</span>
                             <span class="muted">${res ? (res.latencyMs < 1500 ? "SLA PASS" : "SLA SLOW") : "Peak: 500 tx / 15m"}</span>
@@ -1966,8 +1992,8 @@ class WebView {
                             <table class="ruled">
                                 <thead><tr><th>Time</th><th>Gate</th><th>Plate</th><th>Conf</th><th>Decision</th></tr></thead>
                                 <tbody>
-                                    ${this.store.gateLogs.slice(0, 7).map((l) => `
-                                        <tr>
+                                    ${this.store.gateLogs.slice(0, 7).map((l, idx) => `
+                                        <tr class="${res && idx === 0 ? "row-fresh" : ""}">
                                             <td class="mono small">${this.esc(l.timestamp)}</td>
                                             <td class="mono small">${this.esc(l.gateId)} &mdash; ${this.esc(l.direction)}</td>
                                             <td class="mono"><strong>${this.esc(this.plateText(l.capturedPlate))}</strong></td>
@@ -2177,6 +2203,15 @@ class WebView {
                     ${rep ? `<span class="pill ${rep.failed === 0 ? "pill-ok" : "pill-err"}">${rep.passed} / ${rep.total} PASS</span>` : '<span class="pill pill-neutral">Ready</span>'}
                 </div>
                 ${rep ? `
+                    <div class="test-progress-wrap">
+                        <div class="test-progress-meta">
+                            <span>Pass Rate Progress</span>
+                            <span class="mono"><strong>${Math.round((rep.passed / rep.total) * 100)}%</strong> (${rep.passed}/${rep.total})</span>
+                        </div>
+                        <div class="test-progress-track">
+                            <div class="test-progress-fill ${rep.failed > 0 ? "has-fail" : ""}" style="width:${Math.round((rep.passed / rep.total) * 100)}%;"></div>
+                        </div>
+                    </div>
                     <div class="table-wrap">
                         <table class="ruled">
                             <thead>

@@ -1,24 +1,51 @@
 # Smart Campus Parking & Permit Management System (SCPMS) — Phase 3
 
-A simple, readable **C++17** console-based prototype implementing **MVC architecture**, **OOP**, all **5 SOLID principles**, and **local CSV persistence** for the Cairo University (FCAI) Software Engineering Course Project (Team 10).
+A clean, readable **C++17** console-based prototype (`scpms.exe`) paired with an offline-ready **Cairo University Institutional Web Portal** (`web/scpms.html`), implementing **MVC architecture**, **OOP**, all **5 SOLID principles**, local **CSV persistence**, and **automated acceptance tests** for the Cairo University (FCAI) Software Engineering Course Project (Team 10).
 
 ---
 
-## 1. Project Structure (Exact 45 Source Files in `src/`)
+## 1. Feature Parity Summary (`scpms.exe` & `web/scpms.html`)
+
+| Capability | C++17 Console (`scpms.exe`) | Web Portal (`web/scpms.html`) |
+|---|---|---|
+| **Domain Classes (Section 11)** | Exact 16 classes + `FinanceStaff` (`S6`) | Exact 16 classes + `FinanceStaff` (`S6`) |
+| **Use Cases & FRs** | `UC01`–`UC20`, `FR01`–`FR12` | `UC01`–`UC20`, `FR01`–`FR12` |
+| **State Machines** | Vehicle, ParkingPermit, Citation & Appeal | Vehicle, ParkingPermit, Citation & Appeal |
+| **Dynamic Account Creation (`UC01`)** | All 7 roles persisted to `data/users.csv` / `finance_accounts.csv` | All 7 roles persisted in `localStorage` |
+| **Plate Normalization (`A8`)** | Strips spaces/dashes, uppercases Latin letters | Strips spaces/dashes, normalizes Arabic/Latin digits & letters |
+| **SIS/HR Active/Inactive Toggle (`NFR5`)** | Blocks login & deactivates active permits | Blocks login & deactivates active permits |
+| **Gate & Counter Offline Mode (`NFR2`/`UC10`)** | Manual guard fallback + `[Estimated]` zone tag | Manual guard fallback + `Estimated` pill & timestamp |
+| **NFR & Compliance Tools** | `<chrono>` latency, 500-tx benchmark, PCI-DSS/RBAC audit, PDPL purge | `NFR & Security` tab: live latency, 500-tx benchmark, PDPL masking & purge |
+| **CSV Report Exports (`UC20`)** | Writes `data/report_occupancy.csv` & `data/report_finance.csv` | One-click browser CSV downloads |
+| **Acceptance Tests (`AT-01`–`AT-18`)** | Python `unittest` suite (`6` core CLI tests in `tests/`) | In-browser **System Tests** tab (`18/18 PASS`) |
+
+---
+
+## 2. Exact 45-File C++17 Project Structure (`src/`)
 
 ```text
 FundmentalsProject/
-├── build.bat                         # One-click C++17 compile script
-├── README.md                         # Project documentation & SOLID mapping
-├── data/                             # Local CSV persistence files (auto-seeded on first run)
-└── src/                              # 45 source files total
-    ├── main.cpp                      # (1) Wires concrete dependencies (DataStore, CardPayment) via interfaces
-    ├── interfaces/                   # (2) Pure virtual abstract interfaces (ISP & DIP)
+├── build.bat                         # One-click C++17 compile script (-Wall -Wextra)
+├── scpms.exe                         # Compiled C++17 console application
+├── README.md                         # Project documentation & SOLID map
+├── TEST_IDS.txt                      # Quick Notepad-friendly test IDs cheat sheet
+├── TEST_IDS_AND_DEMO_GUIDE.md        # Detailed test IDs & acceptance matrix
+├── WEBSITE_USER_GUIDE.txt            # Step-by-step web portal user guide
+├── data/                             # Local CSV persistence files
+├── tests/                            # Isolated Python unittest acceptance suite
+│   └── test_acceptance.py
+├── web/                              # Offline Cairo University institutional web portal
+│   ├── scpms.html                    # Main web entry point (double-click to open)
+│   ├── css/style.css                 # Heritage Green & Academic Gold theme + micro-animations
+│   └── js/                           # models.js, controllers.js, view.js, tests.js
+└── src/                              # Exact 45 C++17 source files
+    ├── main.cpp                      # (1) Wires DataStore (IStorage*) & CardPayment (IPaymentMethod*)
+    ├── interfaces/                   # (2) Pure virtual interfaces (ISP & DIP)
     │   ├── IStorage.h
     │   └── IPaymentMethod.h
-    ├── service/                      # (2) Concrete payment method service (OCP)
+    ├── service/                      # (2) Concrete payment method strategy (OCP)
     │   └── CardPayment.h / CardPayment.cpp
-    ├── storage/                      # (2) Fixed-size array storage + CSV persistence implementing IStorage
+    ├── storage/                      # (2) Fixed-size arrays, CSV persistence, PDPL purge, CSV export
     │   └── DataStore.h / DataStore.cpp
     ├── view/                         # (2) Console UI (cin/cout menus & formatting only)
     │   └── ConsoleView.h / ConsoleView.cpp
@@ -46,38 +73,40 @@ FundmentalsProject/
 
 ---
 
-## 2. How All 5 SOLID Principles Are Implemented
+## 3. SOLID & MVC Architecture Map
 
 | Principle | Where Implemented | How It Works |
 |---|---|---|
-| **S — Single Responsibility Principle (SRP)** | `src/model/*`, `src/storage/DataStore.*`, `src/view/ConsoleView.*`, `src/controller/*` | Each of the 16 domain classes manages only its own attributes and state transitions (no file I/O, no `cin`/`cout`). `DataStore` handles storage & CSV persistence. `ConsoleView` handles console I/O only. `PermitController` handles auth/vehicles/permits/visitors/admin policies, and `GateEnforcementController` handles gates/availability/citations/appeals/payments/finance. |
-| **O — Open/Closed Principle (OCP)** | `src/interfaces/IPaymentMethod.h`, `src/service/CardPayment.*`, `src/model/User.h`, `src/model/AccessPass.h` | New payment methods (e.g., `FawryPayment`), user roles, or pass types can be added by creating new subclasses without modifying existing controller logic (`GateEnforcementController::processPayment` calls `paymentMethod->pay(amount)` with zero `if/else` chains on payment type). |
-| **L — Liskov Substitution Principle (LSP)** | `src/model/AccessPass.h` (`ParkingPermit`, `VisitorPass`), `src/model/User.h` (5 subclasses), `src/controller/GateEnforcementController.cpp`, `src/storage/DataStore.cpp` | `ParkingPermit*` and `VisitorPass*` substitute seamlessly anywhere `AccessPass*` is expected (`findActivePassByPlate`, `findActivePassByQR`, gate entry verification). All 5 `User` subclasses substitute cleanly anywhere `User*` is used. |
-| **I — Interface Segregation Principle (ISP)** | `src/interfaces/IStorage.h`, `src/interfaces/IPaymentMethod.h` | Small, focused interfaces (`IStorage` for persistence only; `IPaymentMethod` for checkout only) instead of a bloated monolithic interface. |
-| **D — Dependency Inversion Principle (DIP)** | `src/main.cpp`, `src/controller/PermitController.*`, `src/controller/GateEnforcementController.*` | Controllers depend on abstract interfaces (`IStorage*`, `IPaymentMethod*`) injected via their constructors rather than instantiating concrete classes internally. Concrete objects (`DataStore`, `CardPayment`) are created once in `main.cpp` and injected. |
+| **S — Single Responsibility** | `src/model/*`, `src/storage/DataStore.*`, `src/view/ConsoleView.*`, `src/controller/*` | Each of the 16 domain models manages only its own state (no `cin`/`cout`, no file I/O). `DataStore` owns persistence, PDPL purge, and CSV export. `ConsoleView` owns console I/O. `PermitController` owns auth, account creation, vehicles, permits, visitors, and admin policies. `GateEnforcementController` owns gates, availability, NFR benchmarks, citations, appeals, payments, and finance. |
+| **O — Open/Closed** | `src/interfaces/IPaymentMethod.h`, `src/service/CardPayment.*`, `src/model/User.h`, `src/model/AccessPass.h` | New payment methods, user roles, or pass types can be added via new subclasses without editing controller checkout logic (`paymentMethod->pay(amount)` with zero `if/else` on payment type). |
+| **L — Liskov Substitution** | `src/model/AccessPass.h`, `src/model/User.h`, `src/storage/DataStore.cpp`, `src/controller/GateEnforcementController.cpp` | `ParkingPermit*` and `VisitorPass*` substitute seamlessly anywhere `AccessPass*` is expected, and all 5 `User` subclasses substitute cleanly for `User*`. |
+| **I — Interface Segregation** | `src/interfaces/IStorage.h`, `src/interfaces/IPaymentMethod.h` | Minimal, focused interfaces (`IStorage` for persistence only; `IPaymentMethod` for checkout only). |
+| **D — Dependency Inversion** | `src/main.cpp`, `src/controller/PermitController.*`, `src/controller/GateEnforcementController.*` | Concrete `DataStore` and `CardPayment` are instantiated once in `main.cpp` and injected into controllers as `IStorage*` and `IPaymentMethod*`. |
 
 ---
 
-## 3. Build & Run Instructions
-
-Requires `g++` supporting C++17 (e.g., MinGW-W64 GCC). Zero external libraries needed.
+## 4. Build, Run & Test Commands
 
 ```powershell
-# Compile using build.bat:
+# 1. Compile the C++17 console application (0 errors, 0 warnings):
 .\build.bat
 
-# Or compile directly:
-g++ -std=c++17 -Wall -Wextra -Isrc src/main.cpp src/model/*.cpp src/service/*.cpp src/storage/*.cpp src/view/*.cpp src/controller/*.cpp -o scpms.exe
-
-# Run:
+# 2. Run the C++17 console application:
 .\scpms.exe
+
+# 3. Launch the offline Cairo University Web Portal:
+start web\scpms.html
+
+# 4. Run the isolated Python unittest acceptance suite (AT-01, AT-02, AT-07..AT-10):
+C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v
+# (Or if python is on PATH: python -m unittest discover -s tests -v)
 ```
+
+In the web portal, open the **System Tests** tab and click **Run All 18 Acceptance Tests** to execute `AT-01` through `AT-18` in an isolated sandbox without altering your demo state.
 
 ---
 
-## 4. Pre-Seeded Sample Accounts (Demo & Testing)
-
-On first launch, `DataStore` automatically seeds `data/` with sample users, vehicles, permits, zones (`Z1`, `Z2`, `Z3`), and gates (`G1`–`G4`):
+## 5. Pre-Seeded Sample Accounts
 
 - **Student (Active):** `stu101` *(Approved Vehicle `V1` / Plate `ABC123`, Active Permit `P1`)*
 - **Student (Inactive):** `stu999` *(tests FR01 / AT-02 inactive SSO denial)*
@@ -86,34 +115,14 @@ On first launch, `DataStore` automatically seeds `data/` with sample users, vehi
 - **Enforcement Officer / Gate Guard:** `off301`
 - **Security Supervisor:** `sup401`
 - **Parking Administrator:** `adm501`
-- **Finance Staff (S6 — separate actor):** `fin601`
+- **Finance Staff (S6):** `fin601`
+
+*(You can also create new accounts for any of the 7 roles directly from the main menu in `scpms.exe` option `5` or via `+ Create a new account` in `web/scpms.html`.)*
 
 ---
 
-## 5. Interactive Web Prototype (`web/`)
+## 6. Strict C++ Coding Style Rules Verified
 
-In addition to the 45-file C++17 console application, an offline-ready visual web prototype (pure HTML5, CSS3, and Vanilla JS following MVC + SOLID) is available in `web/`:
-
-- `web/index.html` — Application shell
-- `web/css/style.css` — Cairo University FCAI inspired responsive dashboard styles & barrier animations
-- `web/js/models.js` — 16 domain classes, `CardPayment` strategy, `LocalStorageAdapter`, and seeded `DataStore`
-- `web/js/controllers.js` — `PermitController` and `GateEnforcementController`
-- `web/js/view.js` — Responsive role portals, offline SVG QR pass cards, and interactive ANPR/QR Gate Simulator
-
-**How to open:** Double-click `web/index.html` (or open it directly in Chrome/Edge/Firefox). No server, Node.js, or internet connection is required. State persists automatically in `localStorage`, and you can restore the initial seeded data anytime via the **Reset Demo Data** button in the top navbar.
-
----
-
-## 6. Automated Acceptance Tests (+10 Bonus — `tests/`)
-
-Automated acceptance tests for 6 core Section 10 test cases (**AT-01, AT-02, AT-07, AT-08, AT-09, AT-10**) are implemented in `tests/test_acceptance.py` using Python's built-in `unittest` module (zero external dependencies). Each test copies `scpms.exe` and `data/` into an isolated temporary folder so your project's `data/*.csv` files are never modified.
-
-```powershell
-# Run all acceptance tests (using python on PATH or MSYS2 Python):
-python -m unittest discover -s tests -v
-
-# If using MSYS2 Python on Windows:
-C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v
-```
-
-
+- Standard C++17 (`g++ -std=c++17 -Wall -Wextra`) with zero external libraries.
+- Fixed-size arrays, raw base-class pointers, `int` counters, `#ifndef / #define / #endif` guards, and `using namespace std;` in `.cpp` files.
+- **Zero** occurrences of `vector`, `map`, `unique_ptr`, `shared_ptr`, `size_t`, or `this->` across `src/`.

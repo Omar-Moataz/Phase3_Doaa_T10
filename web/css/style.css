@@ -231,6 +231,7 @@ body {
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    transition: color 160ms ease, border-color 180ms ease;
 }
 
 .subnav-btn:hover {
@@ -568,6 +569,7 @@ body {
     cursor: pointer;
     flex: 1;
     text-align: center;
+    transition: color 160ms ease, border-color 180ms ease;
 }
 
 .underline-tab.inline {
@@ -650,6 +652,7 @@ table.ruled td:last-child {
     height: 100%;
     border-radius: 6px;
     background-color: var(--ok-bar);
+    transition: width 350ms ease, background-color 350ms ease;
 }
 
 .occ-fill.warn {
@@ -747,6 +750,11 @@ table.ruled td:last-child {
     font-weight: 600;
     cursor: pointer;
     white-space: nowrap;
+    transition: background-color 150ms ease, border-color 150ms ease, transform 100ms ease;
+}
+
+.btn:active {
+    transform: translateY(1px);
 }
 
 .btn-primary {
@@ -1093,5 +1101,158 @@ table.ruled td:last-child {
     .uni-brand-sep,
     .uni-brand-sub {
         display: none;
+    }
+}
+
+/* ============================================================
+   LIGHTWEIGHT EVENT-DRIVEN MICRO-ANIMATIONS (0% IDLE CPU/GPU)
+   ============================================================ */
+@keyframes viewReveal {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes bannerSlide {
+    from {
+        opacity: 0;
+        transform: translateY(-6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@keyframes rowHighlightFade {
+    from {
+        background-color: #ECFDF5;
+    }
+    to {
+        background-color: transparent;
+    }
+}
+
+@keyframes barrierLift {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(-72deg);
+    }
+}
+
+@keyframes barrierShake {
+    0% { transform: rotate(0deg); }
+    25% { transform: rotate(2.5deg); }
+    50% { transform: rotate(-2.5deg); }
+    75% { transform: rotate(1.5deg); }
+    100% { transform: rotate(0deg); }
+}
+
+@keyframes lampSinglePulse {
+    0% { opacity: 1; transform: scale(1); }
+    45% { opacity: 0.45; transform: scale(1.25); }
+    100% { opacity: 1; transform: scale(1); }
+}
+
+@keyframes carDriveThrough {
+    from {
+        opacity: 0.2;
+        transform: translateX(-28px);
+    }
+    to {
+        opacity: 1;
+        transform: translateX(0);
+    }
+}
+
+@keyframes fillBarGrow {
+    from {
+        width: 0%;
+    }
+}
+
+.view-animate {
+    animation: viewReveal 180ms ease-out forwards;
+}
+
+.modal-card {
+    animation: viewReveal 180ms ease-out forwards;
+}
+
+.status-banner {
+    animation: bannerSlide 200ms ease-out forwards;
+}
+
+.row-fresh {
+    animation: rowHighlightFade 650ms ease-out forwards;
+}
+
+.barrier-arm-group {
+    transform-origin: 46px 44px;
+    transition: transform 350ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.barrier-open-anim {
+    animation: barrierLift 350ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.barrier-deny-anim {
+    animation: barrierShake 250ms ease-in-out forwards;
+}
+
+.barrier-guard-lamp {
+    transform-origin: 43px 44px;
+    animation: lampSinglePulse 450ms ease-in-out 1;
+}
+
+.barrier-car-pass {
+    animation: carDriveThrough 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.test-progress-wrap {
+    margin-bottom: 16px;
+}
+
+.test-progress-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12.5px;
+    color: var(--text-muted);
+    margin-bottom: 6px;
+}
+
+.test-progress-track {
+    width: 100%;
+    height: 6px;
+    border-radius: 6px;
+    background-color: #E5E3DC;
+    overflow: hidden;
+}
+
+.test-progress-fill {
+    height: 100%;
+    border-radius: 6px;
+    background-color: var(--ok-bar);
+    transition: width 400ms ease;
+    animation: fillBarGrow 420ms ease-out;
+}
+
+.test-progress-fill.has-fail {
+    background-color: var(--err-bar);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
     }
 }

@@ -6,7 +6,7 @@
 HOW TO OPEN THE WEBSITE
 ------------------------------------------------------------------------
 1. Go to the project folder and open the "web" subfolder.
-2. Double-click "index.html" (opens directly in Chrome, Edge, or Firefox).
+2. Double-click "scpms.html" (opens directly in Chrome, Edge, or Firefox).
    - 100% offline-ready: no server, no Node.js, and no internet needed.
 3. All actions you perform are automatically saved in browser storage.
 4. To restore all original demo data at any time, click "Reset Demo"
@@ -26,7 +26,7 @@ TOP BAR & NAVIGATION OVERVIEW
     * Login / Dashboard  : Sign in or return to your role portal.
     * Live Availability  : Real-time zone space counters (1s refresh).
     * Gate Simulator     : Test ANPR camera / QR scanner & barrier gates.
-    * Acceptance Tests   : Run the 7 automated Section 10 tests.
+    * Acceptance Tests   : Run the 18 automated Section 10 tests ("System Tests" tab).
     * Session Pill + Logout (appears after signing in).
 
 ========================================================================

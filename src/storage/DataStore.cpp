@@ -17,6 +17,9 @@ DataStore::DataStore(const string& dir) {
     vehicleCount = 0;
     passCount = 0;
     zoneCount = 0;
+    for (int i = 0; i < MAX_ZONES; i++) {
+        zoneCounterOnline[i] = true;
+    }
     gateCount = 0;
     gateLogCount = 0;
     citationCount = 0;
@@ -47,6 +50,9 @@ void DataStore::clearAll() {
     vehicleCount = 0;
     passCount = 0;
     zoneCount = 0;
+    for (int i = 0; i < MAX_ZONES; i++) {
+        zoneCounterOnline[i] = true;
+    }
     gateCount = 0;
     gateLogCount = 0;
     citationCount = 0;
@@ -626,6 +632,7 @@ AccessPass* DataStore::getPassAt(int index) const { return passes[index]; }
 bool DataStore::addZone(const ParkingZone& zone) {
     if (zoneCount >= MAX_ZONES) return false;
     zones[zoneCount] = zone;
+    zoneCounterOnline[zoneCount] = true;
     zoneCount++;
     return true;
 }
@@ -755,9 +762,186 @@ Vehicle* DataStore::findVehicleById(const string& vehicleId) {
     return nullptr;
 }
 
+bool DataStore::isZoneCounterOnline(const string& zoneId) const {
+    for (int i = 0; i < zoneCount; i++) {
+        if (zones[i].getZoneId() == zoneId) {
+            return zoneCounterOnline[i];
+        }
+    }
+    return false;
+}
+
+bool DataStore::setZoneCounterOnline(const string& zoneId, bool online) {
+    for (int i = 0; i < zoneCount; i++) {
+        if (zones[i].getZoneId() == zoneId) {
+            zoneCounterOnline[i] = online;
+            return true;
+        }
+    }
+    return false;
+}
+
+bool DataStore::isZoneEstimated(const string& zoneId) const {
+    if (!isZoneCounterOnline(zoneId)) {
+        return true;
+    }
+    for (int i = 0; i < gateCount; i++) {
+        if (gates[i].getZoneId() == zoneId && !gates[i].getIsOnline()) {
+            return true;
+        }
+    }
+    return false;
+}
+
+int DataStore::countUsersByRole(const string& roleName) const {
+    if (roleName == "FinanceStaff") {
+        return financeAccountCount;
+    }
+    int total = 0;
+    for (int i = 0; i < userCount; i++) {
+        if (users[i]->getRole() == roleName) {
+            total++;
+        }
+    }
+    return total;
+}
+
+int DataStore::purgeClosedVisitors() {
+    string today = getCurrentDate();
+    int purged = 0;
+    int i = 0;
+    while (i < userCount) {
+        Visitor* vis = dynamic_cast<Visitor*>(users[i]);
+        if (vis == nullptr) {
+            i++;
+            continue;
+        }
+
+        bool tokenValid = vis->isTokenValid(today);
+        bool hasActivePass = false;
+        string visPlates[50];
+        int visPlateCount = 0;
+
+        for (int p = 0; p < passCount; p++) {
+            VisitorPass* vp = dynamic_cast<VisitorPass*>(passes[p]);
+            if (vp != nullptr && vp->getVisitorId() == vis->getUserId()) {
+                if (vp->getStatus() == "active" && today <= vp->getValidUntil()) {
+                    hasActivePass = true;
+                }
+                if (visPlateCount < 50) {
+                    visPlates[visPlateCount] = vp->getTemporaryPlate();
+                    visPlateCount++;
+                }
+            }
+        }
+
+        bool hasOpenCitation = false;
+        for (int c = 0; c < citationCount; c++) {
+            const Citation& cit = citations[c];
+            bool matchesPlate = false;
+            for (int k = 0; k < visPlateCount; k++) {
+                if (visPlates[k] == cit.getCitedPlate()) {
+                    matchesPlate = true;
+                    break;
+                }
+            }
+            if (matchesPlate &&
+                (cit.getStatus() == "issued (unpaid)" ||
+                 cit.getStatus() == "under appeal" ||
+                 (cit.getStatus() == "reduced" && !cit.getWasPaid()))) {
+                hasOpenCitation = true;
+                break;
+            }
+        }
+
+        if (!tokenValid && !hasActivePass && !hasOpenCitation) {
+            delete users[i];
+            for (int j = i; j < userCount - 1; j++) {
+                users[j] = users[j + 1];
+            }
+            userCount--;
+            purged++;
+        } else {
+            i++;
+        }
+    }
+
+    if (purged > 0) {
+        saveAll();
+    }
+    return purged;
+}
+
+bool DataStore::exportOccupancyReportCsv(const string& filename) const {
+    filesystem::create_directories(dataDir);
+    ofstream out(dataDir + "/" + filename);
+    if (!out.is_open()) return false;
+
+    out << "zoneId,zoneName,capacity,occupied,free,utilizationPct,status,entries,exits\n";
+    for (int i = 0; i < zoneCount; i++) {
+        const ParkingZone& z = zones[i];
+        int entries = 0;
+        int exits = 0;
+        for (int j = 0; j < gateLogCount; j++) {
+            const GateLog& l = gateLogs[j];
+            if (l.getZoneId() == z.getZoneId() &&
+                (l.getDecision() == "Approved" || l.getDecision() == "Manual Override Approved")) {
+                if (l.getDirection() == "Entry") entries++;
+                else if (l.getDirection() == "Exit") exits++;
+            }
+        }
+        double util = z.getTotalCapacity() > 0
+            ? (100.0 * z.getCurrentOccupancy() / z.getTotalCapacity())
+            : 0.0;
+        string status = isZoneEstimated(z.getZoneId()) ? "Estimated" : "Live";
+        out << sanitize(z.getZoneId()) << ","
+            << sanitize(z.getZoneName()) << ","
+            << z.getTotalCapacity() << ","
+            << z.getCurrentOccupancy() << ","
+            << z.getAvailableSpaces() << ","
+            << fixed << setprecision(1) << util << ","
+            << status << ","
+            << entries << ","
+            << exits << "\n";
+    }
+    return true;
+}
+
+bool DataStore::exportFinancialReportCsv(const string& filename) const {
+    filesystem::create_directories(dataDir);
+    ofstream out(dataDir + "/" + filename);
+    if (!out.is_open()) return false;
+
+    double totalRev = 0.0;
+    double totalRef = 0.0;
+    out << "transactionId,paidAt,userId,paymentType,referenceId,amountEGP,refundedEGP,status\n";
+    for (int i = 0; i < transactionCount; i++) {
+        const PaymentTransaction& t = transactions[i];
+        out << sanitize(t.getTransactionId()) << ","
+            << sanitize(t.getPaidAt()) << ","
+            << sanitize(t.getUserId()) << ","
+            << sanitize(t.getPaymentType()) << ","
+            << sanitize(t.getReferenceId()) << ","
+            << fixed << setprecision(2) << t.getAmount() << ","
+            << fixed << setprecision(2) << t.getRefundedAmount() << ","
+            << sanitize(t.getStatus()) << "\n";
+        if (t.getStatus() == "Paid" || t.getStatus() == "Refunded" || t.getStatus() == "Partially Refunded") {
+            totalRev += t.getAmount();
+        }
+        if (t.getRefundedAmount() > 0.0) {
+            totalRef += t.getRefundedAmount();
+        }
+    }
+    out << "SUMMARY,,,Gross=" << fixed << setprecision(2) << totalRev
+        << ",Refunds=" << totalRef
+        << ",Net=" << (totalRev - totalRef) << ",,\n";
+    return true;
+}
+
 Vehicle* DataStore::findVehicleByPlate(const string& normalizedPlate) {
+    string clean = normalizePlate(normalizedPlate);
     for (int i = 0; i < vehicleCount; i++) {
-        if (vehicles[i].getPlateNumber() == normalizedPlate) return &vehicles[i];
+        if (normalizePlate(vehicles[i].getPlateNumber()) == clean) return &vehicles[i];
     }
     return nullptr;
 }
@@ -771,8 +955,9 @@ AccessPass* DataStore::findPassById(const string& passId) {
 
 // LSP: works polymorphically for both ParkingPermit* and VisitorPass* via AccessPass*
 AccessPass* DataStore::findActivePassByPlate(const string& normalizedPlate, const string& currentDate) {
+    string clean = normalizePlate(normalizedPlate);
     for (int i = 0; i < passCount; i++) {
-        if (passes[i]->getAuthorizedPlate() == normalizedPlate && passes[i]->isValidAt(currentDate)) {
+        if (normalizePlate(passes[i]->getAuthorizedPlate()) == clean && passes[i]->isValidAt(currentDate)) {
             return passes[i];
         }
     }

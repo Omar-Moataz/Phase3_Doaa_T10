@@ -43,6 +43,10 @@ public:
     void viewTransactionLogs();
     void processRefund();
     void generateFinancialReport();
+    void exportFinancialReportCsv();
+
+    // NFR & Compliance tools (NFR1 / NFR2 / NFR4 / NFR6)
+    void runNfrComplianceMenu();
 };
 
 #endif

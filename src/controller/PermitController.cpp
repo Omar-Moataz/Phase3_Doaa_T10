@@ -16,16 +16,18 @@ PermitController::PermitController(DataStore& data,
 }
 
 void PermitController::run() {
-    string mainOptions[4] = {
+    string mainOptions[6] = {
         "University SSO Login (Student / Staff / Officer / Supervisor / Admin / Finance)",
         "Visitor Portal Login (One-Time Token)",
         "Simulate Gate Entry / Exit (ANPR / QR)",
-        "View Sample Demo Login IDs"
+        "View Sample Demo Login IDs",
+        "Create New Account (UC01 / FR01)",
+        "NFR & Compliance Tools (NFR1 / NFR2 / NFR4 / NFR6)"
     };
 
     while (true) {
         int choice = view.promptMenuChoice(
-            "Smart Campus Parking & Permit Management System (SCPMS)", mainOptions, 4);
+            "Smart Campus Parking & Permit Management System (SCPMS)", mainOptions, 6);
 
         if (choice == 0) {
             storage->saveAll();
@@ -39,8 +41,112 @@ void PermitController::run() {
             gateController.simulateGateAccess();
         } else if (choice == 4) {
             showDemoCredentials();
+        } else if (choice == 5) {
+            createNewAccount();
+        } else if (choice == 6) {
+            gateController.runNfrComplianceMenu();
         } else {
             view.showError("Invalid option.");
+        }
+    }
+}
+
+void PermitController::createNewAccount() {
+    view.showHeader("Create New Account (UC01 / FR01)");
+    view.showMessage("1. Student   2. Staff   3. Visitor (Auto Token)   4. Enforcement Officer");
+    view.showMessage("5. Security Supervisor   6. Parking Administrator   7. Finance Staff");
+    int roleChoice = view.promptInt("Select role (1-7)");
+    if (roleChoice < 1 || roleChoice > 7) {
+        view.showError("Invalid role selection.");
+        return;
+    }
+
+    string fullName = view.promptString("Full name");
+    string email = view.promptString("Email address");
+    string phone = view.promptString("Phone number");
+    if (fullName.empty() || email.empty()) {
+        view.showError("Full name and email are required.");
+        return;
+    }
+
+    if (roleChoice == 3) {
+        string today = store.getCurrentDate();
+        string expiry = store.addDaysToDate(today, 7);
+        string uid = store.generateId("U", store.getUserCount() + 1);
+        string token = "VIS-TOKEN-" + to_string(store.getUserCount() + 1);
+        if (store.addUser(new Visitor(uid, fullName, email, phone, token, expiry))) {
+            storage->saveAll();
+            view.showMessage("Visitor account created! ID: " + uid + " | One-Time Token: " + token);
+            view.showNotification(email, "Your single-use visitor link token is: " + token + " (valid until " + expiry + ")");
+        } else {
+            view.showError("Maximum user capacity reached.");
+        }
+        return;
+    }
+
+    string loginId = view.promptString("SSO / Badge / Login ID");
+    if (loginId.empty()) {
+        view.showError("Login ID is required.");
+        return;
+    }
+    if (store.findMemberBySsoId(loginId) != nullptr ||
+        store.findFinanceBySsoId(loginId) != nullptr ||
+        store.findOperationalUserByLogin(loginId) != nullptr) {
+        view.showError("Account ID '" + loginId + "' already exists.");
+        return;
+    }
+
+    if (roleChoice == 1 || roleChoice == 2) {
+        string dept = view.promptString("Department / Faculty");
+        if (dept.empty()) dept = "General Faculty";
+        string memberType = (roleChoice == 1) ? "Student" : "Staff";
+        string uid = store.generateId("U", store.getUserCount() + 1);
+        if (store.addUser(new UniversityMember(uid, fullName, email, phone, loginId, memberType, dept, true))) {
+            storage->saveAll();
+            view.showMessage(memberType + " account created! ID: " + uid + " | Login SSO ID: " + loginId);
+        } else {
+            view.showError("Maximum user capacity reached.");
+        }
+    } else if (roleChoice == 4) {
+        string zoneId = view.promptString("Assigned Zone ID (e.g., Z1)");
+        if (zoneId.empty()) zoneId = "Z1";
+        string uid = store.generateId("U", store.getUserCount() + 1);
+        if (store.addUser(new EnforcementOfficer(uid, fullName, email, phone, loginId, zoneId))) {
+            storage->saveAll();
+            view.showMessage("EnforcementOfficer account created! ID: " + uid + " | Badge/Login: " + loginId);
+        } else {
+            view.showError("Maximum user capacity reached.");
+        }
+    } else if (roleChoice == 5) {
+        string shift = view.promptString("Shift (Morning / Evening)");
+        if (shift.empty()) shift = "Morning";
+        if (store.addUser(new SecuritySupervisor(loginId, fullName, email, phone, shift))) {
+            storage->saveAll();
+            view.showMessage("SecuritySupervisor account created! Login ID: " + loginId);
+        } else {
+            view.showError("Maximum user capacity reached.");
+        }
+    } else if (roleChoice == 6) {
+        string level = view.promptString("Admin Level (Standard / Senior)");
+        if (level.empty()) level = "Standard";
+        if (store.addUser(new ParkingAdministrator(loginId, fullName, email, phone, level))) {
+            storage->saveAll();
+            view.showMessage("ParkingAdministrator account created! Login ID: " + loginId);
+        } else {
+            view.showError("Maximum user capacity reached.");
+        }
+    } else if (roleChoice == 7) {
+        FinanceAccount fa;
+        fa.accountId = store.generateId("F", store.getFinanceAccountCount() + 1);
+        fa.ssoId = loginId;
+        fa.fullName = fullName;
+        fa.email = email;
+        fa.isActive = true;
+        if (store.addFinanceAccount(fa)) {
+            storage->saveAll();
+            view.showMessage("FinanceStaff account created! Account: " + fa.accountId + " | Login SSO ID: " + loginId);
+        } else {
+            view.showError("Maximum finance account capacity reached.");
         }
     }
 }
@@ -198,37 +304,43 @@ void PermitController::runSupervisorMenu(SecuritySupervisor& supervisor) {
 }
 
 void PermitController::runAdminMenu(ParkingAdministrator& admin) {
-    string options[5] = {
+    string options[7] = {
         "Review & Approve/Reject Vehicle Registrations (UC03)",
         "Configure Parking Policies (FR11 / UC19)",
         "Generate Consolidated Occupancy Report (FR11 / UC20)",
         "Simulate SIS/HR Member Status Change (Deactivate Permits)",
-        "View Live Parking Availability (FR04)"
+        "View Live Parking Availability (FR04)",
+        "Export Consolidated Occupancy Report CSV (UC20)",
+        "NFR & Compliance Tools (NFR1 / NFR2 / NFR4 / NFR6)"
     };
     while (true) {
-        int choice = view.promptMenuChoice("Parking Administrator - " + admin.getFullName(), options, 5);
+        int choice = view.promptMenuChoice("Parking Administrator - " + admin.getFullName(), options, 7);
         if (choice == 0) break;
         if (choice == 1) reviewVehicleRegistrations(admin);
         else if (choice == 2) configureParkingPolicies(admin);
         else if (choice == 3) generateOccupancyReport();
         else if (choice == 4) simulateSisHrStatusChange();
         else if (choice == 5) gateController.viewLiveAvailability();
+        else if (choice == 6) exportOccupancyReportCsv();
+        else if (choice == 7) gateController.runNfrComplianceMenu();
         else view.showError("Invalid option.");
     }
 }
 
 void PermitController::runFinanceMenu(FinanceAccount& financeUser) {
-    string options[3] = {
+    string options[4] = {
         "View Payment & Refund Transaction Logs (FR10)",
         "Process Refund via Payment Gateway (FR10 / UC17)",
-        "Generate Financial Report (FR10 / UC20)"
+        "Generate Financial Report (FR10 / UC20)",
+        "Export Financial Report CSV (UC20)"
     };
     while (true) {
-        int choice = view.promptMenuChoice("Finance Staff - " + financeUser.fullName + " (S6)", options, 3);
+        int choice = view.promptMenuChoice("Finance Staff - " + financeUser.fullName + " (S6)", options, 4);
         if (choice == 0) break;
         if (choice == 1) gateController.viewTransactionLogs();
         else if (choice == 2) gateController.processRefund();
         else if (choice == 3) gateController.generateFinancialReport();
+        else if (choice == 4) gateController.exportFinancialReportCsv();
         else view.showError("Invalid option.");
     }
 }
@@ -654,7 +766,7 @@ void PermitController::configureParkingPolicies(ParkingAdministrator& admin) {
                      " | ANPR Threshold: " + to_string(static_cast<int>(pol.anprConfidenceThreshold)) + "%");
 
     view.showDivider();
-    view.showMessage("1. Zone Capacity   2. Fees & Fine Rate   3. ANPR Threshold   4. Gate Online/Offline   0. Cancel");
+    view.showMessage("1. Zone Capacity   2. Fees & Fine Rate   3. ANPR Threshold   4. Gate Online/Offline   5. Zone Counter Online/Offline   0. Cancel");
     int choice = view.promptInt("Select");
 
     if (choice == 1) {
@@ -712,6 +824,28 @@ void PermitController::configureParkingPolicies(ParkingAdministrator& admin) {
         g->setOnline(view.promptYesNo("Set gate ONLINE?"));
         storage->saveAll();
         view.showMessage("Gate " + g->getGateId() + " updated.");
+    } else if (choice == 5) {
+        for (int i = 0; i < store.getZoneCount(); i++) {
+            const ParkingZone& z = store.getZoneAt(i);
+            view.showMessage(z.getZoneId() + " | " + z.getZoneName() +
+                             " | Counter: " + string(store.isZoneCounterOnline(z.getZoneId()) ? "Online" : "Offline [Estimated]"));
+        }
+        string zId = view.promptString("Zone ID");
+        if (store.findZoneById(zId) == nullptr) {
+            view.showError("Zone not found.");
+            return;
+        }
+        bool online = view.promptYesNo("Set zone counter ONLINE?");
+        store.setZoneCounterOnline(zId, online);
+        view.showMessage("Zone " + zId + " counter is now " + string(online ? "ONLINE (Live)" : "OFFLINE ([Estimated])") + ".");
+    }
+}
+
+void PermitController::exportOccupancyReportCsv() {
+    if (store.exportOccupancyReportCsv("report_occupancy.csv")) {
+        view.showMessage("Exported consolidated occupancy report to data/report_occupancy.csv.");
+    } else {
+        view.showError("Failed to export occupancy report CSV.");
     }
 }
 

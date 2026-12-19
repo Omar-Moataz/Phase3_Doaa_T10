@@ -18,6 +18,7 @@ private:
     // Login & RBAC Menus (FR01)
     void handleSsoLogin();
     void handleVisitorLogin();
+    void createNewAccount();
     void showDemoCredentials();
 
     void runMemberMenu(UniversityMember& member);
@@ -44,6 +45,7 @@ private:
     void reviewVehicleRegistrations(ParkingAdministrator& admin);
     void configureParkingPolicies(ParkingAdministrator& admin);
     void generateOccupancyReport();
+    void exportOccupancyReportCsv();
     void simulateSisHrStatusChange();
 
 public:
