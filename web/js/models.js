@@ -1,6 +1,7 @@
 /* ============================================================
-   SCPMS Model Layer — 16 Domain Classes (Section 11 Class Diagram)
-   + CardPayment Strategy (OCP/DIP) + LocalStorageAdapter + DataStore
+   SCPMS Model Layer — All 16 Section 11 Class Diagram Classes
+   + FinanceStaff (S6) + CardPayment Strategy (OCP/DIP)
+   + LocalStorageAdapter (IStorage) + DataStore
    ============================================================ */
 
 class User {
@@ -28,7 +29,7 @@ class UniversityMember extends User {
         this.ssoId = ssoId;
         this.memberType = memberType; // "Student" or "Staff"
         this.department = department;
-        this.isActive = isActive;
+        this.isActive = Boolean(isActive);
     }
 
     registerVehicle(plateNumber, vehicleType) {
@@ -61,11 +62,12 @@ class UniversityMember extends User {
 }
 
 class Visitor extends User {
-    constructor(userId, fullName, email, phoneNumber, oneTimeToken, tokenExpiresAt) {
+    constructor(userId, fullName, email, phoneNumber, oneTimeToken, tokenExpiresAt, tokenConsumed = false) {
         super(userId, fullName, email, phoneNumber);
         this.classType = "Visitor";
         this.oneTimeToken = oneTimeToken;
         this.tokenExpiresAt = tokenExpiresAt;
+        this.tokenConsumed = Boolean(tokenConsumed);
     }
 
     requestPass(plateNumber) {
@@ -81,7 +83,12 @@ class Visitor extends User {
     }
 
     isTokenValid(currentDate) {
-        return Boolean(this.oneTimeToken) && Boolean(this.tokenExpiresAt) && currentDate <= this.tokenExpiresAt;
+        return (
+            Boolean(this.oneTimeToken) &&
+            Boolean(this.tokenExpiresAt) &&
+            !this.tokenConsumed &&
+            currentDate <= this.tokenExpiresAt
+        );
     }
 
     getRole() {
@@ -147,16 +154,20 @@ class ParkingAdministrator extends User {
 }
 
 class Vehicle {
-    constructor(vehicleId, plateNumber, vehicleType, approvalStatus, ownerId) {
+    constructor(vehicleId, plateNumber, vehicleType, approvalStatus, ownerId, makeModel = "Standard Vehicle", rejectionReason = "") {
         this.vehicleId = vehicleId;
         this.plateNumber = plateNumber;
         this.vehicleType = vehicleType;
         this.approvalStatus = approvalStatus; // "pending", "under review", "approved", "rejected"
         this.ownerId = ownerId;
+        this.makeModel = makeModel || "Standard Vehicle";
+        this.rejectionReason = rejectionReason || "";
     }
 
-    updateApprovalStatus(status) {
+    updateApprovalStatus(status, reason = "") {
         this.approvalStatus = status;
+        if (status === "rejected") this.rejectionReason = reason;
+        else if (status === "approved" || status === "pending") this.rejectionReason = "";
     }
 }
 
@@ -201,14 +212,14 @@ class ParkingPermit extends AccessPass {
         super(passId, qrCode, validFrom, validUntil, status);
         this.passType = "ParkingPermit";
         this.permitTier = permitTier;
-        this.facultyZoneAccess = facultyZoneAccess;
+        this.facultyZoneAccess = Boolean(facultyZoneAccess);
         this.vehicleId = vehicleId;
         this.ownerId = ownerId;
         this.plateNumber = plateNumber;
     }
 
     renewPermit(newExpiry) {
-        if (this.status !== "expired" || !newExpiry) return false;
+        if ((this.status !== "expired" && this.status !== "active") || !newExpiry) return false;
         this.validUntil = newExpiry;
         this.status = "pending payment";
         return true;
@@ -232,7 +243,7 @@ class VisitorPass extends AccessPass {
         super(passId, qrCode, validFrom, validUntil, status);
         this.passType = "VisitorPass";
         this.temporaryPlate = temporaryPlate;
-        this.isHostSponsored = isHostSponsored;
+        this.isHostSponsored = Boolean(isHostSponsored);
         this.visitorId = visitorId;
         this.sponsorHostId = sponsorHostId;
     }
@@ -258,33 +269,38 @@ class VisitorPass extends AccessPass {
 }
 
 class ParkingZone {
-    constructor(zoneId, zoneName, totalCapacity, currentOccupancy, isFacultyOnly) {
+    constructor(zoneId, zoneName, totalCapacity, currentOccupancy, isFacultyOnly, accessLabel = "", counterOnline = true, lastUpdatedAt = "") {
         this.zoneId = zoneId;
         this.zoneName = zoneName;
-        this.totalCapacity = totalCapacity;
-        this.currentOccupancy = currentOccupancy;
-        this.isFacultyOnly = isFacultyOnly;
+        this.totalCapacity = Number(totalCapacity);
+        this.currentOccupancy = Number(currentOccupancy);
+        this.isFacultyOnly = Boolean(isFacultyOnly);
+        this.accessLabel = accessLabel || (this.isFacultyOnly ? "Faculty Only" : "All Permits");
+        this.counterOnline = counterOnline !== false;
+        this.lastUpdatedAt = lastUpdatedAt || "";
     }
 
     getAvailableSpaces() {
         return Math.max(0, this.totalCapacity - this.currentOccupancy);
     }
 
-    recordEntry() {
+    recordEntry(timestamp = "") {
         if (this.currentOccupancy < this.totalCapacity) {
             this.currentOccupancy += 1;
         }
+        if (timestamp) this.lastUpdatedAt = timestamp;
     }
 
-    recordExit() {
+    recordExit(timestamp = "") {
         if (this.currentOccupancy > 0) {
             this.currentOccupancy -= 1;
         }
+        if (timestamp) this.lastUpdatedAt = timestamp;
     }
 
     setTotalCapacity(capacity) {
         if (capacity >= this.currentOccupancy && capacity >= 0) {
-            this.totalCapacity = capacity;
+            this.totalCapacity = Number(capacity);
         }
     }
 }
@@ -294,14 +310,14 @@ class Gate {
         this.gateId = gateId;
         this.locationName = locationName;
         this.direction = direction; // "Entry" or "Exit"
-        this.isOnline = isOnline;
-        this.confidenceThreshold = confidenceThreshold;
+        this.isOnline = Boolean(isOnline);
+        this.confidenceThreshold = Number(confidenceThreshold);
         this.zoneId = zoneId;
         this.barrierOpen = false;
     }
 
     verifyPlate(plateNumber, confidence) {
-        return this.isOnline && Boolean(plateNumber) && confidence >= this.confidenceThreshold;
+        return this.isOnline && Boolean(plateNumber) && Number(confidence) >= this.confidenceThreshold;
     }
 
     verifyQR(qrCode) {
@@ -312,23 +328,29 @@ class Gate {
         this.barrierOpen = true;
     }
 
+    closeBarrier() {
+        this.barrierOpen = false;
+    }
+
     setOnline(online) {
-        this.isOnline = online;
+        this.isOnline = Boolean(online);
     }
 }
 
 class GateLog {
-    constructor(logId, timestamp, capturedPlate, confidenceScore, decision, flaggedForReview, gateId, zoneId, passId, direction) {
+    constructor(logId, timestamp, capturedPlate, confidenceScore, decision, flaggedForReview, gateId, zoneId, passId, direction, latencyMs = 0, mode = "ANPR") {
         this.logId = logId;
         this.timestamp = timestamp;
         this.capturedPlate = capturedPlate;
-        this.confidenceScore = confidenceScore;
+        this.confidenceScore = Number(confidenceScore);
         this.decision = decision;
-        this.flaggedForReview = flaggedForReview;
+        this.flaggedForReview = Boolean(flaggedForReview);
         this.gateId = gateId;
         this.zoneId = zoneId;
         this.passId = passId;
         this.direction = direction;
+        this.latencyMs = Number(latencyMs) || 0;
+        this.mode = mode || "ANPR";
     }
 
     flagForGuardReview() {
@@ -347,13 +369,13 @@ class Citation {
         this.issuedAt = issuedAt;
         this.citedPlate = citedPlate;
         this.violationType = violationType;
-        this.fineAmount = fineAmount;
+        this.fineAmount = Number(fineAmount);
         this.status = status; // "issued (unpaid)", "paid", "under appeal", "reduced", "waived", "refunded"
         this.officerId = officerId;
         this.zoneId = zoneId;
         this.evidenceNote = evidenceNote;
-        this.wasPaid = wasPaid;
-        this.originalFineAmount = originalFineAmount;
+        this.wasPaid = Boolean(wasPaid);
+        this.originalFineAmount = Number(originalFineAmount);
     }
 
     canAppeal(currentDate) {
@@ -362,7 +384,7 @@ class Citation {
     }
 
     adjustFine(newAmount) {
-        if (newAmount >= 0) this.fineAmount = newAmount;
+        if (newAmount >= 0) this.fineAmount = Number(newAmount);
     }
 
     markAsPaid() {
@@ -395,13 +417,13 @@ class Appeal {
 class PaymentTransaction {
     constructor(transactionId, amount, paymentType, status, paidAt, referenceId, userId, refundedAmount) {
         this.transactionId = transactionId;
-        this.amount = amount;
+        this.amount = Number(amount);
         this.paymentType = paymentType; // "Permit", "VisitorPass", "Fine"
         this.status = status;           // "Pending", "Paid", "Failed", "Refunded", "Partially Refunded"
         this.paidAt = paidAt;
         this.referenceId = referenceId;
         this.userId = userId;
-        this.refundedAmount = refundedAmount || 0;
+        this.refundedAmount = Number(refundedAmount) || 0;
     }
 
     processPayment() {
@@ -416,7 +438,7 @@ class PaymentTransaction {
     refund(refundAmount) {
         if (this.status !== "Paid" && this.status !== "Partially Refunded") return false;
         if (refundAmount <= 0 || this.refundedAmount + refundAmount > this.amount + 0.001) return false;
-        this.refundedAmount += refundAmount;
+        this.refundedAmount += Number(refundAmount);
         if (this.refundedAmount >= this.amount - 0.001) {
             this.refundedAmount = this.amount;
             this.status = "Refunded";
@@ -427,21 +449,21 @@ class PaymentTransaction {
     }
 }
 
-/* --- Payment Strategy (OCP & DIP) --- */
+/* --- Payment Strategy Interface Implementation (OCP & DIP) --- */
 class CardPayment {
     pay(amount, simulateFailure = false) {
-        if (simulateFailure || amount < 0) return false;
+        if (simulateFailure || Number(amount) < 0) return false;
         return true;
     }
 
     getMethodName() {
-        return "Bank Card (Hosted PCI-DSS Gateway)";
+        return "Hosted PCI-DSS Payment Gateway (Zero Card Storage)";
     }
 }
 
-/* --- Storage Adapter (DIP: LocalStorage Persistence) --- */
+/* --- Storage Adapter (IStorage DIP: LocalStorage Persistence) --- */
 class LocalStorageAdapter {
-    constructor(storageKey = "scpms_web_state_v2") {
+    constructor(storageKey = "scpms_web_state_v3") {
         this.storageKey = storageKey;
     }
 
@@ -458,7 +480,7 @@ class LocalStorageAdapter {
         try {
             localStorage.setItem(this.storageKey, JSON.stringify(payload));
         } catch (err) {
-            console.warn("LocalStorage save skipped:", err);
+            // Storage quota/privacy mode fallback
         }
     }
 
@@ -466,7 +488,7 @@ class LocalStorageAdapter {
         try {
             localStorage.removeItem(this.storageKey);
         } catch (err) {
-            console.warn("LocalStorage clear skipped:", err);
+            // Ignore
         }
     }
 }
@@ -485,6 +507,8 @@ class DataStore {
         this.citations = [];
         this.appeals = [];
         this.transactions = [];
+        this.notifications = [];
+        this.privacyMaskPlates = false;
         this.policies = {
             semesterPermitFee: 500,
             annualPermitFee: 900,
@@ -495,8 +519,40 @@ class DataStore {
         };
     }
 
+    // Assumption A8: Standardize mixed Arabic/Latin digits & letters, strip spaces/dashes
     normalizePlate(raw) {
-        return String(raw || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase();
+        const arabicDigits = "٠١٢٣٤٥٦٧٨٩";
+        const arabicMap = {
+            "ا": "A", "أ": "A", "إ": "A", "آ": "A",
+            "ب": "B", "ت": "T", "ث": "TH", "ج": "G",
+            "ح": "H", "خ": "KH", "د": "D", "ذ": "Z",
+            "ر": "R", "ز": "Z", "س": "S", "ش": "SH",
+            "ص": "S", "ض": "D", "ط": "T", "ظ": "Z",
+            "ع": "E", "غ": "GH", "ف": "F", "ق": "Q",
+            "ك": "K", "ل": "L", "م": "M", "ن": "N",
+            "ه": "H", "و": "W", "ي": "Y", "ى": "Y"
+        };
+        let out = "";
+        const str = String(raw || "").trim();
+        for (let i = 0; i < str.length; i++) {
+            const ch = str[i];
+            const dIdx = arabicDigits.indexOf(ch);
+            if (dIdx >= 0) {
+                out += String(dIdx);
+            } else if (arabicMap[ch]) {
+                out += arabicMap[ch];
+            } else if (/[a-zA-Z0-9]/.test(ch)) {
+                out += ch.toUpperCase();
+            }
+        }
+        return out;
+    }
+
+    // NFR6: Egyptian PDPL Law No. 151 of 2020 optional plate masking
+    formatPlateForDisplay(plate) {
+        const p = String(plate || "");
+        if (!this.privacyMaskPlates || p.length <= 3) return p;
+        return `${"*".repeat(p.length - 3)}${p.slice(-3)}`;
     }
 
     getCurrentDate() {
@@ -511,6 +567,12 @@ class DataStore {
         return `${this.getCurrentDate()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
     }
 
+    getCurrentTime() {
+        const d = new Date();
+        const pad = (n) => String(n).padStart(2, "0");
+        return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
     addDaysToDate(dateStr, days) {
         const parts = dateStr.split("-").map(Number);
         const dt = new Date(parts[0], parts[1] - 1, parts[2] + days);
@@ -518,8 +580,31 @@ class DataStore {
         return `${dt.getFullYear()}-${pad(dt.getMonth() + 1)}-${pad(dt.getDate())}`;
     }
 
-    generateId(prefix, nextNum) {
-        return `${prefix}${nextNum}`;
+    generateId(prefix, collection, idField) {
+        let maxNum = 0;
+        const regex = new RegExp(`^${prefix}(\\d+)$`);
+        for (let i = 0; i < collection.length; i++) {
+            const match = String(collection[i][idField] || "").match(regex);
+            if (match) {
+                const n = Number(match[1]);
+                if (n > maxNum) maxNum = n;
+            }
+        }
+        return `${prefix}${maxNum + 1}`;
+    }
+
+    logNotification(channel, recipient, eventType, message) {
+        const id = this.generateId("NTF", this.notifications, "id");
+        const entry = {
+            id,
+            timestamp: this.getCurrentDateTime(),
+            channel,
+            recipient,
+            eventType,
+            message
+        };
+        this.notifications.unshift(entry);
+        return entry;
     }
 
     loadAll() {
@@ -530,12 +615,13 @@ class DataStore {
             return;
         }
         this.policies = data.policies || this.policies;
+        this.privacyMaskPlates = Boolean(data.privacyMaskPlates);
         this.users = (data.users || []).map((u) => {
             if (u.classType === "UniversityMember") {
                 return new UniversityMember(u.userId, u.fullName, u.email, u.phoneNumber, u.ssoId, u.memberType, u.department, u.isActive);
             }
             if (u.classType === "Visitor") {
-                return new Visitor(u.userId, u.fullName, u.email, u.phoneNumber, u.oneTimeToken, u.tokenExpiresAt);
+                return new Visitor(u.userId, u.fullName, u.email, u.phoneNumber, u.oneTimeToken, u.tokenExpiresAt, u.tokenConsumed);
             }
             if (u.classType === "EnforcementOfficer") {
                 return new EnforcementOfficer(u.userId, u.fullName, u.email, u.phoneNumber, u.badgeNumber, u.assignedZone);
@@ -546,25 +632,27 @@ class DataStore {
             return new ParkingAdministrator(u.userId, u.fullName, u.email, u.phoneNumber, u.adminLevel);
         });
         this.financeAccounts = data.financeAccounts || [];
-        this.vehicles = (data.vehicles || []).map((v) => new Vehicle(v.vehicleId, v.plateNumber, v.vehicleType, v.approvalStatus, v.ownerId));
+        this.vehicles = (data.vehicles || []).map((v) => new Vehicle(v.vehicleId, v.plateNumber, v.vehicleType, v.approvalStatus, v.ownerId, v.makeModel, v.rejectionReason));
         this.passes = (data.passes || []).map((p) => {
             if (p.passType === "ParkingPermit") {
                 return new ParkingPermit(p.passId, p.qrCode, p.validFrom, p.validUntil, p.status, p.permitTier, p.facultyZoneAccess, p.vehicleId, p.ownerId, p.plateNumber);
             }
             return new VisitorPass(p.passId, p.qrCode, p.validFrom, p.validUntil, p.status, p.temporaryPlate, p.isHostSponsored, p.visitorId, p.sponsorHostId);
         });
-        this.zones = (data.zones || []).map((z) => new ParkingZone(z.zoneId, z.zoneName, z.totalCapacity, z.currentOccupancy, z.isFacultyOnly));
+        this.zones = (data.zones || []).map((z) => new ParkingZone(z.zoneId, z.zoneName, z.totalCapacity, z.currentOccupancy, z.isFacultyOnly, z.accessLabel, z.counterOnline, z.lastUpdatedAt));
         this.gates = (data.gates || []).map((g) => new Gate(g.gateId, g.locationName, g.direction, g.isOnline, g.confidenceThreshold, g.zoneId));
-        this.gateLogs = (data.gateLogs || []).map((l) => new GateLog(l.logId, l.timestamp, l.capturedPlate, l.confidenceScore, l.decision, l.flaggedForReview, l.gateId, l.zoneId, l.passId, l.direction));
+        this.gateLogs = (data.gateLogs || []).map((l) => new GateLog(l.logId, l.timestamp, l.capturedPlate, l.confidenceScore, l.decision, l.flaggedForReview, l.gateId, l.zoneId, l.passId, l.direction, l.latencyMs, l.mode));
         this.citations = (data.citations || []).map((c) => new Citation(c.citationId, c.issuedAt, c.citedPlate, c.violationType, c.fineAmount, c.status, c.officerId, c.zoneId, c.evidenceNote, c.wasPaid, c.originalFineAmount));
         this.appeals = (data.appeals || []).map((a) => new Appeal(a.appealId, a.submittedAt, a.reason, a.decision, a.reviewerJustification, a.citationId, a.reviewerId));
         this.transactions = (data.transactions || []).map((t) => new PaymentTransaction(t.transactionId, t.amount, t.paymentType, t.status, t.paidAt, t.referenceId, t.userId, t.refundedAmount));
+        this.notifications = data.notifications || [];
         this.refreshPermitExpirations();
     }
 
     saveAll() {
         this.storage.saveRaw({
             policies: this.policies,
+            privacyMaskPlates: this.privacyMaskPlates,
             users: this.users,
             financeAccounts: this.financeAccounts,
             vehicles: this.vehicles,
@@ -574,7 +662,8 @@ class DataStore {
             gateLogs: this.gateLogs,
             citations: this.citations,
             appeals: this.appeals,
-            transactions: this.transactions
+            transactions: this.transactions,
+            notifications: this.notifications
         });
     }
 
@@ -591,6 +680,7 @@ class DataStore {
         const lastYearStart = this.addDaysToDate(today, -400);
         const lastYearEnd = this.addDaysToDate(today, -35);
 
+        this.privacyMaskPlates = false;
         this.policies = {
             semesterPermitFee: 500,
             annualPermitFee: 900,
@@ -601,23 +691,23 @@ class DataStore {
         };
 
         this.users = [
-            new UniversityMember("U1", "Ahmed Ali", "ahmed.ali@cu.edu.eg", "01000000001", "stu101", "Student", "Computer Science", true),
+            new UniversityMember("U1", "Ahmed Ali", "ahmed.ali@cu.edu.eg", "01000000001", "stu101", "Student", "Faculty of Engineering", true),
             new UniversityMember("U2", "Omar Graduated", "omar.grad@cu.edu.eg", "01000000002", "stu999", "Student", "Information Systems", false),
             new UniversityMember("U3", "Dr. Mona Hassan", "mona.hassan@cu.edu.eg", "01000000003", "stf201", "Staff", "Software Engineering", true),
-            new Visitor("U4", "Khaled Guest", "khaled.guest@gmail.com", "01000000004", "VIS-TOKEN-01", nextYear),
+            new Visitor("U4", "Khaled Guest", "khaled.guest@gmail.com", "01000000004", "VIS-TOKEN-01", nextYear, false),
             new EnforcementOfficer("U5", "Officer Tarek", "tarek.sec@cu.edu.eg", "01000000005", "off301", "Z1"),
             new SecuritySupervisor("U6", "Supervisor Hany", "hany.sup@cu.edu.eg", "01000000006", "Morning"),
             new ParkingAdministrator("U7", "Admin Sara", "sara.admin@cu.edu.eg", "01000000007", "Senior")
         ];
 
         this.financeAccounts = [
-            { accountId: "F1", ssoId: "fin601", fullName: "Nadia Finance", email: "nadia.fin@cu.edu.eg", isActive: true }
+            { accountId: "F1", ssoId: "fin601", fullName: "Nadia Finance", email: "nadia.fin@cu.edu.eg", phoneNumber: "01000000008", isActive: true }
         ];
 
         this.vehicles = [
-            new Vehicle("V1", "ABC123", "Car", "approved", "U1"),
-            new Vehicle("V2", "STF456", "Car", "approved", "U3"),
-            new Vehicle("V3", "CAI909", "Motorcycle", "pending", "U1")
+            new Vehicle("V1", "ABC123", "Car", "approved", "U1", "Toyota Corolla", ""),
+            new Vehicle("V2", "STF456", "Car", "approved", "U3", "Hyundai Elantra", ""),
+            new Vehicle("V3", "CAI909", "Motorcycle", "pending", "U1", "Honda CBR", "")
         ];
 
         this.passes = [
@@ -625,21 +715,29 @@ class DataStore {
             new ParkingPermit("P2", `QR-P2-${lastYearEnd}`, lastYearStart, lastYearEnd, "expired", "Faculty", true, "V2", "U3", "STF456")
         ];
 
+        // 6 Campus Zones matching the SRS scope & reference mockup (Z1 = 150/200 free for AT-07)
         this.zones = [
-            new ParkingZone("Z1", "Zone A — Main Engineering Lot", 200, 50, false),
-            new ParkingZone("Z2", "Zone B — Faculty & Staff Lot", 100, 20, true),
-            new ParkingZone("Z3", "Zone C — Visitor East Lot", 80, 10, false)
+            new ParkingZone("Z1", "Lot A — Main Engineering Lot", 200, 50, false, "Students & Staff", true, now),
+            new ParkingZone("Z2", "Lot B — Faculty Lot", 150, 116, true, "Faculty Only", true, now),
+            new ParkingZone("Z3", "Lot C — Central Campus Lot", 180, 98, false, "All Members", true, now),
+            new ParkingZone("Z4", "Lot D — Medical Sector Lot", 100, 39, false, "Staff & Visitors", true, now),
+            new ParkingZone("Z5", "Lot E — Science & Research Lot", 80, 61, true, "Staff Only", true, now),
+            new ParkingZone("Z6", "Lot F — Visitor Lot", 75, 30, false, "Visitors", true, now)
         ];
 
+        // 6 Controlled Gates (Phase 1 SRS Section 2.1: 6 controlled gates around campus)
         this.gates = [
-            new Gate("G1", "North Main Entry", "Entry", true, 85, "Z1"),
-            new Gate("G2", "North Main Exit", "Exit", true, 85, "Z1"),
-            new Gate("G3", "Faculty Entry Gate", "Entry", true, 85, "Z2"),
-            new Gate("G4", "Visitor Entry Gate", "Entry", true, 85, "Z3")
+            new Gate("G1", "Main Engineering Entrance", "Entry", true, 85, "Z1"),
+            new Gate("G2", "Main Engineering Exit", "Exit", true, 85, "Z1"),
+            new Gate("G3", "Faculty Annex Entrance", "Entry", true, 85, "Z2"),
+            new Gate("G4", "Central Campus Entrance", "Entry", true, 85, "Z3"),
+            new Gate("G5", "Medical Sector Entrance", "Entry", true, 85, "Z4"),
+            new Gate("G6", "Visitor South Gate", "Entry", true, 85, "Z6")
         ];
 
         this.gateLogs = [
-            new GateLog("LOG1", now, "ABC123", 96, "Approved", false, "G1", "Z1", "P1", "Entry")
+            new GateLog("LOG1", now, "ABC123", 96, "Approved", false, "G1", "Z1", "P1", "Entry", 14, "ANPR"),
+            new GateLog("LOG2", now, "STF456", 94, "Denied", false, "G3", "Z2", "", "Entry", 11, "ANPR")
         ];
 
         this.citations = [
@@ -650,6 +748,17 @@ class DataStore {
 
         this.transactions = [
             new PaymentTransaction("TX1", 500, "Permit", "Paid", today, "P1", "U1", 0)
+        ];
+
+        this.notifications = [
+            {
+                id: "NTF1",
+                timestamp: now,
+                channel: "Email/SMS",
+                recipient: "ahmed.ali@cu.edu.eg",
+                eventType: "Permit Issued",
+                message: "Digital Parking Permit P1 (Semester) is active for plate ABC123. QR: QR-P1-ACTIVE"
+            }
         ];
     }
 
@@ -695,8 +804,9 @@ class DataStore {
         return this.users.find((u) => {
             if (u.userId === loginId) return true;
             if (u instanceof EnforcementOfficer && u.badgeNumber === loginId) return true;
-            if (u instanceof SecuritySupervisor && loginId === "sup401" && u.userId === "U6") return true;
-            if (u instanceof ParkingAdministrator && loginId === "adm501" && u.userId === "U7") return true;
+            if (u instanceof SecuritySupervisor && (u.userId === loginId || (loginId === "sup401" && u.userId === "U6"))) return true;
+            if (u instanceof ParkingAdministrator && (u.userId === loginId || (loginId === "adm501" && u.userId === "U7"))) return true;
+            if (u.ssoId && u.ssoId === loginId) return true;
             return false;
         }) || null;
     }

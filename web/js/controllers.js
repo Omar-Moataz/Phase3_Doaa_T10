@@ -1,9 +1,12 @@
 /* ============================================================
    SCPMS Controller Layer (MVC + SOLID)
-   - GateEnforcementController: Gate Simulator (UC08/UC09), Live Occupancy (FR04),
-     Citations & Appeals (FR07-FR09), Polymorphic Payments & Finance (FR10)
-   - PermitController: SSO/Token Auth (FR01), Vehicles & Permits (FR02),
-     Visitor Passes (FR03), Admin Vehicle Review & Policy Config (FR11)
+   Covers UC01-UC20, FR01-FR12, NFR1-NFR6 & All 3 State Machines
+   - GateEnforcementController: Gates (UC08/UC09), Occupancy (FR04/UC10),
+     Citations & Appeals (UC11-UC15), Payments & Refunds (UC16-UC17),
+     NFR1 Peak Load Benchmark (500 tx)
+   - PermitController: Dynamic Account Creation & Auth (UC01),
+     Vehicle & Permit Lifecycles (UC02-UC05), Visitor Passes (UC06-UC07),
+     Notifications (UC18), Policies & Reports (UC19-UC20), PDPL (NFR6)
    ============================================================ */
 
 class GateEnforcementController {
@@ -13,12 +16,12 @@ class GateEnforcementController {
     }
 
     processPayment(userId, refId, paymentType, amount, simulateFailure = false) {
-        const txId = this.store.generateId("TX", this.store.transactions.length + 1);
+        const txId = this.store.generateId("TX", this.store.transactions, "transactionId");
         const today = this.store.getCurrentDate();
         const paid = this.paymentMethod.pay(amount, simulateFailure);
 
         if (!paid) {
-            this.store.transactions.push(
+            this.store.transactions.unshift(
                 new PaymentTransaction(txId, amount, paymentType, "Failed", today, refId, userId, 0)
             );
             this.store.saveAll();
@@ -27,13 +30,18 @@ class GateEnforcementController {
 
         const tx = new PaymentTransaction(txId, amount, paymentType, "Pending", today, refId, userId, 0);
         tx.processPayment();
-        this.store.transactions.push(tx);
+        this.store.transactions.unshift(tx);
         this.store.saveAll();
-        return { ok: true, txId, message: `Payment confirmed (${amount.toFixed(2)} EGP) via ${this.paymentMethod.getMethodName()}. Tx: ${txId}` };
+        return {
+            ok: true,
+            txId,
+            message: `Payment confirmed (${Number(amount).toFixed(2)} EGP) via ${this.paymentMethod.getMethodName()}. Tx: ${txId}`
+        };
     }
 
     getUserPlates(user) {
         const plates = [];
+        if (!user) return plates;
         this.store.vehicles.forEach((v) => {
             if (v.ownerId === user.userId) plates.push(v.plateNumber);
         });
@@ -45,135 +53,201 @@ class GateEnforcementController {
         return plates;
     }
 
-    simulateGateEvent({ gateId, directionOverride, method, plateInput, qrInput, confidence }) {
+    simulateGateEvent({ gateId, directionOverride, method, plateInput, qrInput, confidence, offlineOverride = false, skipSave = false }) {
+        const t0 = performance.now();
         this.store.refreshPermitExpirations();
         const gate = this.store.findGateById(gateId);
-        if (!gate) return { ok: false, outcome: "denied", message: "Selected gate not found." };
+        if (!gate) {
+            return { ok: false, outcome: "denied", latencyMs: 0, message: "Selected gate not found." };
+        }
 
         const zone = this.store.findZoneById(gate.zoneId);
-        if (!zone) return { ok: false, outcome: "denied", message: "Associated zone not found." };
+        if (!zone) {
+            return { ok: false, outcome: "denied", latencyMs: 0, message: "Associated zone not found." };
+        }
 
         const direction = directionOverride || gate.direction;
+        const mode = method === "QR" ? "QR" : "ANPR";
         const now = this.store.getCurrentDateTime();
         const today = this.store.getCurrentDate();
-        const logId = this.store.generateId("LOG", this.store.gateLogs.length + 1);
+        const logId = this.store.generateId("LOG", this.store.gateLogs, "logId");
         const normalizedPlate = this.store.normalizePlate(plateInput);
 
-        // Offline gate reverts to manual guard operation (Phase 1 NFR2 / C5)
-        if (!gate.isOnline) {
-            const log = new GateLog(logId, now, normalizedPlate || "OFFLINE", 0, "Pending Guard Review", true, gate.gateId, zone.zoneId, "", direction);
+        const finish = (payload) => {
+            const latencyMs = Math.max(0.1, Number((performance.now() - t0).toFixed(2)));
+            if (payload.log) payload.log.latencyMs = latencyMs;
+            if (!skipSave) this.store.saveAll();
+            return { ...payload, latencyMs, gateId: gate.gateId, zoneId: zone.zoneId, direction, mode };
+        };
+
+        // Offline gate reverts safely to manual guard operation (NFR2 / Constraint C5)
+        if (!gate.isOnline || offlineOverride) {
+            gate.closeBarrier();
+            const log = new GateLog(logId, now, normalizedPlate || "OFFLINE", 0, "Pending Guard Review", true, gate.gateId, zone.zoneId, "", direction, 0, mode);
             log.flagForGuardReview();
             this.store.gateLogs.unshift(log);
-            this.store.saveAll();
-            return {
+            return finish({
                 ok: false,
                 outcome: "flagged",
                 plate: log.capturedPlate,
                 log,
                 message: `Gate ${gate.gateId} is OFFLINE (NFR2/C5). Routed to Gate Guard for manual verification (${logId}).`
-            };
+            });
         }
 
         // Exit Flow (UC08)
         if (direction === "Exit") {
-            const exitPlate = normalizedPlate || "EXIT-VEHICLE";
+            const exitPlate = normalizedPlate || "EXITVEH";
             gate.openBarrier();
-            zone.recordExit();
-            const log = new GateLog(logId, now, exitPlate, 100, "Approved", false, gate.gateId, zone.zoneId, "", "Exit");
+            zone.recordExit(now);
+            const log = new GateLog(logId, now, exitPlate, 100, "Exit Granted", false, gate.gateId, zone.zoneId, "", "Exit", 0, mode);
             this.store.gateLogs.unshift(log);
-            this.store.saveAll();
-            return {
+            return finish({
                 ok: true,
                 outcome: "approved",
                 plate: exitPlate,
                 log,
-                message: `EXIT APPROVED at ${gate.gateId}. Barrier opened! ${zone.zoneName} now has ${zone.getAvailableSpaces()} free spaces.`
-            };
+                message: `EXIT GRANTED at ${gate.gateId}. Barrier opened. ${zone.zoneName} free spaces: ${zone.getAvailableSpaces()} / ${zone.totalCapacity}.`
+            });
         }
 
         // Entry Flow (ANPR or QR) — LSP via AccessPass
         let pass = null;
         let capturedPlate = normalizedPlate;
-        const score = Number(confidence);
+        const score = mode === "ANPR" ? Number(confidence) : 100;
 
-        if (method === "ANPR") {
+        if (mode === "ANPR") {
             if (!capturedPlate) {
-                return { ok: false, outcome: "denied", message: "Please enter a vehicle license plate." };
+                return finish({ ok: false, outcome: "denied", plate: "", message: "Please enter a vehicle license plate." });
             }
             if (!gate.verifyPlate(capturedPlate, score)) {
-                const log = new GateLog(logId, now, capturedPlate, score, "Pending Guard Review", true, gate.gateId, zone.zoneId, "", "Entry");
+                gate.closeBarrier();
+                const log = new GateLog(logId, now, capturedPlate, score, "Pending Guard Review", true, gate.gateId, zone.zoneId, "", "Entry", 0, mode);
                 log.flagForGuardReview();
                 this.store.gateLogs.unshift(log);
-                this.store.saveAll();
-                return {
+                return finish({
                     ok: false,
                     outcome: "flagged",
                     plate: capturedPlate,
                     log,
-                    message: `Low ANPR confidence (${score}% < ${gate.confidenceThreshold}% threshold). Barrier kept CLOSED and flagged for Gate Guard (${logId}).`
-                };
+                    message: `Low ANPR confidence (${score}% < ${gate.confidenceThreshold}% threshold). Barrier kept CLOSED and routed to Gate Guard (${logId}).`
+                });
             }
             pass = this.store.findActivePassByPlate(capturedPlate, today);
         } else {
             const qr = String(qrInput || "").trim();
             if (!gate.verifyQR(qr)) {
-                return { ok: false, outcome: "denied", message: "Please enter a valid QR token." };
+                return finish({ ok: false, outcome: "denied", plate: "", message: "Please enter a valid QR token." });
             }
             pass = this.store.findActivePassByQR(qr, today);
-            capturedPlate = pass ? pass.getAuthorizedPlate() : "UNKNOWN-QR";
+            capturedPlate = pass ? pass.getAuthorizedPlate() : "UNKNOWNQR";
         }
 
         if (!pass) {
-            const log = new GateLog(logId, now, capturedPlate, method === "ANPR" ? score : 100, "Denied", false, gate.gateId, zone.zoneId, "", "Entry");
+            gate.closeBarrier();
+            const log = new GateLog(logId, now, capturedPlate, score, "Denied", false, gate.gateId, zone.zoneId, "", "Entry", 0, mode);
             this.store.gateLogs.unshift(log);
-            this.store.saveAll();
-            return {
+            return finish({
                 ok: false,
                 outcome: "denied",
                 plate: capturedPlate,
                 log,
-                message: `ACCESS DENIED for ${capturedPlate}: No active permit or visitor pass found. Barrier stays CLOSED.`
-            };
+                message: `ACCESS DENIED — NO PERMIT for ${capturedPlate}. Barrier stays CLOSED.`
+            });
         }
 
         if (zone.isFacultyOnly && !pass.allowsFacultyZone()) {
-            const log = new GateLog(logId, now, capturedPlate, method === "ANPR" ? score : 100, "Denied", false, gate.gateId, zone.zoneId, pass.passId, "Entry");
+            gate.closeBarrier();
+            const log = new GateLog(logId, now, capturedPlate, score, "Denied", false, gate.gateId, zone.zoneId, pass.passId, "Entry", 0, mode);
             this.store.gateLogs.unshift(log);
-            this.store.saveAll();
-            return {
+            return finish({
                 ok: false,
                 outcome: "denied",
                 plate: capturedPlate,
                 log,
-                message: `ACCESS DENIED: Pass ${pass.passId} is not authorized for Faculty-Only ${zone.zoneName}.`
-            };
+                message: `ACCESS DENIED: Pass ${pass.passId} is not authorized for ${zone.zoneName} (${zone.accessLabel}).`
+            });
         }
 
         if (zone.getAvailableSpaces() === 0) {
-            const log = new GateLog(logId, now, capturedPlate, method === "ANPR" ? score : 100, "Denied", false, gate.gateId, zone.zoneId, pass.passId, "Entry");
+            gate.closeBarrier();
+            const log = new GateLog(logId, now, capturedPlate, score, "Denied", false, gate.gateId, zone.zoneId, pass.passId, "Entry", 0, mode);
             this.store.gateLogs.unshift(log);
-            this.store.saveAll();
-            return {
+            return finish({
                 ok: false,
                 outcome: "denied",
                 plate: capturedPlate,
                 log,
                 message: `ACCESS DENIED: ${zone.zoneName} is FULL (0 spaces available).`
-            };
+            });
         }
 
         gate.openBarrier();
-        zone.recordEntry();
-        const log = new GateLog(logId, now, capturedPlate, method === "ANPR" ? score : 100, "Approved", false, gate.gateId, zone.zoneId, pass.passId, "Entry");
+        zone.recordEntry(now);
+        const log = new GateLog(logId, now, capturedPlate, score, "Approved", false, gate.gateId, zone.zoneId, pass.passId, "Entry", 0, mode);
         this.store.gateLogs.unshift(log);
-        this.store.saveAll();
 
-        return {
+        return finish({
             ok: true,
             outcome: "approved",
             plate: capturedPlate,
             log,
-            message: `ENTRY APPROVED for ${capturedPlate} (${pass.getPassType()} ${pass.passId}). Barrier opened! ${zone.zoneName} free spaces: ${zone.getAvailableSpaces()}.`
+            message: `ACCESS GRANTED — BARRIER OPEN for ${capturedPlate} (${pass.getPassType()} ${pass.passId}). ${zone.zoneName} free spaces: ${zone.getAvailableSpaces()} / ${zone.totalCapacity}.`
+        });
+    }
+
+    // NFR1: Synchronous peak-load benchmark simulating 500 gate validations without modifying live state
+    runPeakLoadBenchmark(count = 500) {
+        const savedLogs = this.store.gateLogs.slice();
+        const savedZones = this.store.zones.map((z) => ({ id: z.zoneId, occ: z.currentOccupancy, upd: z.lastUpdatedAt }));
+        const savedGates = this.store.gates.map((g) => ({ id: g.gateId, open: g.barrierOpen }));
+
+        const latencies = [];
+        const totalStart = performance.now();
+        for (let i = 0; i < count; i++) {
+            const isExit = i % 2 === 1;
+            const res = this.simulateGateEvent({
+                gateId: isExit ? "G2" : "G1",
+                directionOverride: isExit ? "Exit" : "Entry",
+                method: "ANPR",
+                plateInput: i % 5 === 0 ? "UNREG999" : "ABC123",
+                confidence: i % 7 === 0 ? 60 : 95,
+                skipSave: true
+            });
+            latencies.push(res.latencyMs);
+        }
+        const totalMs = Number((performance.now() - totalStart).toFixed(2));
+
+        // Restore live state cleanly
+        this.store.gateLogs = savedLogs;
+        savedZones.forEach((sz) => {
+            const z = this.store.findZoneById(sz.id);
+            if (z) {
+                z.currentOccupancy = sz.occ;
+                z.lastUpdatedAt = sz.upd;
+            }
+        });
+        savedGates.forEach((sg) => {
+            const g = this.store.findGateById(sg.id);
+            if (g) g.barrierOpen = sg.open;
+        });
+
+        latencies.sort((a, b) => a - b);
+        const sum = latencies.reduce((acc, v) => acc + v, 0);
+        const avgMs = Number((sum / latencies.length).toFixed(3));
+        const p99Index = Math.min(latencies.length - 1, Math.floor(latencies.length * 0.99));
+        const p99Ms = Number(latencies[p99Index].toFixed(3));
+        const maxMs = Number(latencies[latencies.length - 1].toFixed(3));
+
+        return {
+            totalTx: count,
+            totalMs,
+            avgMs,
+            p99Ms,
+            maxMs,
+            targetMs: 1500,
+            passed: p99Ms < 1500,
+            testedAt: this.store.getCurrentDateTime()
         };
     }
 
@@ -184,15 +258,17 @@ class GateEnforcementController {
         }
         const gate = this.store.findGateById(log.gateId);
         const zone = this.store.findZoneById(log.zoneId);
+        const now = this.store.getCurrentDateTime();
 
         if (approve) {
             if (gate) gate.openBarrier();
             if (zone) {
-                if (log.direction === "Exit") zone.recordExit();
-                else zone.recordEntry();
+                if (log.direction === "Exit") zone.recordExit(now);
+                else zone.recordEntry(now);
             }
             log.decision = "Manual Override Approved";
         } else {
+            if (gate) gate.closeBarrier();
             log.decision = "Manual Override Denied";
         }
         log.flaggedForReview = false;
@@ -226,7 +302,7 @@ class GateEnforcementController {
                 authorized: false,
                 plate,
                 pass,
-                message: `VIOLATION — Pass ${pass.passId} is NOT authorized for Faculty-Only zone ${zone.zoneId}.`
+                message: `VIOLATION — Pass ${pass.passId} is NOT authorized for ${zone.zoneName} (${zone.accessLabel}).`
             };
         }
         return {
@@ -240,29 +316,29 @@ class GateEnforcementController {
 
     issueCitation(officer, rawPlate, zoneId, violationType, evidenceNote) {
         const plate = this.store.normalizePlate(rawPlate);
-        if (!plate || !violationType.trim()) {
+        if (!plate || !String(violationType || "").trim()) {
             return { ok: false, message: "License plate and violation type are required." };
         }
-        if (!evidenceNote.trim()) {
-            return { ok: false, message: "Photographic evidence reference is mandatory (UC11)." };
+        if (!String(evidenceNote || "").trim()) {
+            return { ok: false, message: "Photographic evidence reference is mandatory before issuing a citation (UC11)." };
         }
 
         const fine = this.store.policies.defaultFineRate;
-        const citId = this.store.generateId("CIT", this.store.citations.length + 1);
+        const citId = this.store.generateId("CIT", this.store.citations, "citationId");
         const today = this.store.getCurrentDate();
 
         this.store.citations.unshift(
             new Citation(citId, today, plate, violationType.trim(), fine, "issued (unpaid)", officer.userId, zoneId, evidenceNote.trim(), false, fine)
         );
-        this.store.saveAll();
 
         const v = this.store.findVehicleByPlate(plate);
         const owner = v ? this.store.findUserById(v.ownerId) : null;
-        const notification = owner
-            ? { recipient: owner.email, text: `Digital Citation ${citId} issued for ${plate} (${violationType}). Fine: ${fine.toFixed(2)} EGP.` }
-            : { recipient: plate, text: `Unregistered plate ${plate} cited (${citId}) and flagged for security follow-up.` };
+        const recipient = owner ? owner.email : `UNREGISTERED:${plate}`;
+        const noteText = `Digital Citation ${citId} issued for ${plate} (${violationType.trim()}). Fine: ${fine.toFixed(2)} EGP. Evidence: ${evidenceNote.trim()}`;
+        const notif = this.store.logNotification("Email/SMS", recipient, "Citation Issued", noteText);
 
-        return { ok: true, message: `Citation ${citId} issued for ${plate} (${fine.toFixed(2)} EGP).`, notification };
+        this.store.saveAll();
+        return { ok: true, citationId: citId, message: `Citation ${citId} issued for ${plate} (${fine.toFixed(2)} EGP).`, notification: notif };
     }
 
     payCitation(user, citationId, simulateFailure = false) {
@@ -276,28 +352,28 @@ class GateEnforcementController {
 
         c.markAsPaid();
         this.store.saveAll();
-        return { ok: true, message: `Citation ${c.citationId} paid! (${payRes.message})` };
+        return { ok: true, message: `Citation ${c.citationId} marked Paid. (${payRes.message})` };
     }
 
     submitAppeal(user, citationId, reason) {
         const c = this.store.findCitationById(citationId);
         if (!c) return { ok: false, message: "Citation not found." };
         if (this.store.findAppealByCitationId(citationId)) {
-            return { ok: false, message: `Duplicate appeal blocked: Citation ${citationId} already has an appeal.` };
+            return { ok: false, message: `Duplicate appeal blocked: Citation ${citationId} already has an appeal (AT-12).` };
         }
         const today = this.store.getCurrentDate();
         if (!c.canAppeal(today)) {
             return { ok: false, message: `Citation cannot be appealed in status "${c.status}".` };
         }
-        if (!reason.trim()) {
+        if (!String(reason || "").trim()) {
             return { ok: false, message: "Please provide a reason and supporting details for your appeal." };
         }
 
-        const aplId = this.store.generateId("APL", this.store.appeals.length + 1);
+        const aplId = this.store.generateId("APL", this.store.appeals, "appealId");
         this.store.appeals.unshift(new Appeal(aplId, today, reason.trim(), "Pending", "", citationId, ""));
         c.status = "under appeal";
         this.store.saveAll();
-        return { ok: true, message: `Appeal ${aplId} submitted for ${citationId}. Status: Pending Review.` };
+        return { ok: true, appealId: aplId, message: `Appeal ${aplId} submitted for ${citationId}. Status: Pending Review.` };
     }
 
     adjudicateAppeal(supervisor, appealId, decision, reducedAmount, justification) {
@@ -334,22 +410,24 @@ class GateEnforcementController {
             c.status = "waived";
         }
 
-        this.store.saveAll();
-
         const v = this.store.findVehicleByPlate(c.citedPlate);
         const owner = v ? this.store.findUserById(v.ownerId) : null;
         const recipient = owner ? owner.email : c.citedPlate;
         const refundNote = c.wasPaid && (decision === "Reduce" || decision === "Waive")
             ? " Refund flagged for Finance Staff (UC17)."
             : "";
+        const notif = this.store.logNotification(
+            "Email/SMS",
+            recipient,
+            "Appeal Decision",
+            `Appeal ${appealId} resolved: ${decision}. Updated fine for ${c.citationId}: ${c.fineAmount.toFixed(2)} EGP. Note: ${justification.trim()}`
+        );
 
+        this.store.saveAll();
         return {
             ok: true,
             message: `Appeal ${appealId} resolved (${decision}). Citation ${c.citationId} is now "${c.status}".${refundNote}`,
-            notification: {
-                recipient,
-                text: `Appeal ${appealId} decision: ${decision}. Updated fine: ${c.fineAmount.toFixed(2)} EGP. Note: ${justification.trim()}`
-            }
+            notification: notif
         };
     }
 
@@ -398,6 +476,91 @@ class PermitController {
         this.gateController = gateController;
     }
 
+    // Dynamic Account Creation for all 7 roles (UC01 / FR01 / NFR5)
+    createAccount({ role, fullName, email, phoneNumber, loginId, department, shift, adminLevel, assignedZone }) {
+        const name = String(fullName || "").trim();
+        const mail = String(email || "").trim();
+        const phone = String(phoneNumber || "").trim() || "01000000000";
+        const id = String(loginId || "").trim();
+
+        if (!name || !mail) {
+            return { ok: false, message: "Full name and email address are required." };
+        }
+
+        if (role !== "Visitor") {
+            if (!id) return { ok: false, message: "SSO / Login ID is required for university accounts." };
+            const dup = this.store.findMemberBySsoId(id) ||
+                        this.store.findFinanceBySsoId(id) ||
+                        this.store.findOperationalUserByLogin(id);
+            if (dup) {
+                return { ok: false, message: `Account ID "${id}" already exists. Choose a different ID.` };
+            }
+        }
+
+        const today = this.store.getCurrentDate();
+        let createdUser = null;
+        let credential = id;
+
+        if (role === "Student" || role === "Staff") {
+            const uid = this.store.generateId("U", this.store.users, "userId");
+            createdUser = new UniversityMember(uid, name, mail, phone, id, role, String(department || "").trim() || "General Faculty", true);
+            this.store.users.push(createdUser);
+        } else if (role === "Visitor") {
+            const uid = this.store.generateId("U", this.store.users, "userId");
+            const token = `VIS-${Math.floor(1000 + Math.random() * 9000)}-${this.store.users.length + 1}`;
+            const expiry = this.store.addDaysToDate(today, 7);
+            createdUser = new Visitor(uid, name, mail, phone, token, expiry, false);
+            this.store.users.push(createdUser);
+            credential = token;
+            this.store.logNotification("Email/SMS", mail, "Visitor Link Issued", `One-time visitor token issued: ${token} (valid until ${expiry}).`);
+        } else if (role === "EnforcementOfficer") {
+            const uid = this.store.generateId("U", this.store.users, "userId");
+            createdUser = new EnforcementOfficer(uid, name, mail, phone, id, assignedZone || "Z1");
+            this.store.users.push(createdUser);
+        } else if (role === "SecuritySupervisor") {
+            const uid = this.store.generateId("U", this.store.users, "userId");
+            createdUser = new SecuritySupervisor(uid, name, mail, phone, shift || "Morning");
+            createdUser.ssoId = id;
+            this.store.users.push(createdUser);
+        } else if (role === "ParkingAdministrator") {
+            const uid = this.store.generateId("U", this.store.users, "userId");
+            createdUser = new ParkingAdministrator(uid, name, mail, phone, adminLevel || "Standard");
+            createdUser.ssoId = id;
+            this.store.users.push(createdUser);
+        } else if (role === "FinanceStaff") {
+            const aid = this.store.generateId("F", this.store.financeAccounts, "accountId");
+            createdUser = { accountId: aid, ssoId: id, fullName: name, email: mail, phoneNumber: phone, isActive: true };
+            this.store.financeAccounts.push(createdUser);
+        } else {
+            return { ok: false, message: "Unsupported account role." };
+        }
+
+        this.store.saveAll();
+        return {
+            ok: true,
+            user: createdUser,
+            roleType: role,
+            credential,
+            message: role === "Visitor"
+                ? `Visitor account created for ${name}. Single-use token: ${credential}`
+                : `${role} account created for ${name}. Sign in with SSO ID: ${credential}`
+        };
+    }
+
+    updateContactInfo(user, email, phone) {
+        const mail = String(email || "").trim();
+        const ph = String(phone || "").trim();
+        if (!mail || !ph) return { ok: false, message: "Email and phone number are required." };
+        if (typeof user.updateContactInfo === "function") {
+            user.updateContactInfo(mail, ph);
+        } else {
+            user.email = mail;
+            user.phoneNumber = ph;
+        }
+        this.store.saveAll();
+        return { ok: true, message: `Contact information updated (${mail} / ${ph}).` };
+    }
+
     loginSso(ssoId) {
         const id = String(ssoId || "").trim();
         const member = this.store.findMemberBySsoId(id);
@@ -420,18 +583,27 @@ class PermitController {
             return { ok: true, user: op, roleType: op.getRole(), message: `SSO Authenticated: ${op.fullName} (${op.getRole()})` };
         }
 
-        return { ok: false, message: "Invalid University SSO credentials." };
+        return { ok: false, message: `Invalid University SSO ID "${id}". Check Demo Accounts or create a new account.` };
     }
 
-    loginVisitorToken(token) {
+    loginVisitorToken(token, consumeToken = true) {
         const visitor = this.store.findVisitorByToken(String(token || "").trim());
-        if (!visitor || !visitor.isTokenValid(this.store.getCurrentDate())) {
+        const today = this.store.getCurrentDate();
+        if (!visitor || !visitor.isTokenValid(today)) {
+            if (visitor && visitor.tokenConsumed) {
+                return { ok: false, message: "This one-time visitor link has already been used (AT-03). Request a new link." };
+            }
             return { ok: false, message: "Invalid or expired one-time visitor link token (AT-03)." };
+        }
+        if (consumeToken) {
+            visitor.tokenConsumed = true;
+            this.store.saveAll();
         }
         return { ok: true, user: visitor, roleType: "Visitor", message: `One-Time Token Verified: ${visitor.fullName} (Visitor)` };
     }
 
-    registerVehicle(member, rawPlate, vehicleType) {
+    // Vehicle Lifecycle (UC02, UC03)
+    registerVehicle(member, rawPlate, vehicleType, makeModel = "Standard Vehicle") {
         const plate = this.store.normalizePlate(rawPlate);
         if (!member.registerVehicle(plate, vehicleType)) {
             return { ok: false, message: "Valid plate number and vehicle type are required." };
@@ -439,13 +611,15 @@ class PermitController {
         if (this.store.findVehicleByPlate(plate)) {
             return { ok: false, message: `Plate ${plate} is already registered.` };
         }
-        const vId = this.store.generateId("V", this.store.vehicles.length + 1);
-        this.store.vehicles.push(new Vehicle(vId, plate, vehicleType, "pending", member.userId));
+        const vId = this.store.generateId("V", this.store.vehicles, "vehicleId");
+        const model = String(makeModel || "").trim() || (vehicleType === "Motorcycle" ? "Standard Motorcycle" : "Sedan");
+        const v = new Vehicle(vId, plate, vehicleType, "pending", member.userId, model, "");
+        this.store.vehicles.push(v);
         this.store.saveAll();
-        return { ok: true, message: `Vehicle ${vId} (${plate}) submitted with status: pending.` };
+        return { ok: true, vehicle: v, message: `Vehicle ${vId} (${plate}) submitted with status: pending.` };
     }
 
-    resubmitRejectedVehicle(member, vehicleId, rawPlate, vehicleType) {
+    resubmitRejectedVehicle(member, vehicleId, rawPlate, vehicleType, makeModel = "") {
         const v = this.store.findVehicleById(vehicleId);
         const plate = this.store.normalizePlate(rawPlate);
         if (!v || v.ownerId !== member.userId || v.approvalStatus !== "rejected") {
@@ -454,37 +628,39 @@ class PermitController {
         if (!plate || !vehicleType) return { ok: false, message: "Plate and vehicle type are required." };
         v.plateNumber = plate;
         v.vehicleType = vehicleType;
+        if (makeModel.trim()) v.makeModel = makeModel.trim();
         v.updateApprovalStatus("pending");
         this.store.saveAll();
-        return { ok: true, message: `Vehicle ${v.vehicleId} corrected and resubmitted (status: pending).` };
+        return { ok: true, message: `Vehicle ${v.vehicleId} (${plate}) corrected and resubmitted (status: pending).` };
     }
 
-    updateApprovedVehicleStaff(staff, vehicleId, rawPlate, vehicleType) {
-        if (staff.memberType !== "Staff") return { ok: false, message: "Only Staff may update approved vehicle records." };
+    updateApprovedVehicle(member, vehicleId, rawPlate, vehicleType, makeModel = "") {
         const v = this.store.findVehicleById(vehicleId);
         const plate = this.store.normalizePlate(rawPlate);
-        if (!v || v.ownerId !== staff.userId || v.approvalStatus !== "approved") {
+        if (!v || v.ownerId !== member.userId || v.approvalStatus !== "approved") {
             return { ok: false, message: "Approved vehicle not found." };
         }
         if (!plate || !vehicleType) return { ok: false, message: "Plate and vehicle type are required." };
         v.plateNumber = plate;
         v.vehicleType = vehicleType;
+        if (makeModel.trim()) v.makeModel = makeModel.trim();
         v.updateApprovalStatus("pending");
         this.store.saveAll();
-        return { ok: true, message: `Vehicle ${v.vehicleId} updated and returned to "pending" for admin re-review.` };
+        return { ok: true, message: `Vehicle ${v.vehicleId} updated and reset to "pending" for admin re-approval.` };
     }
 
+    // Permit Lifecycle (UC04, UC05, UC16)
     applyForPermit(member, vehicleId, tier, simulatePaymentFailure = false) {
         const v = this.store.findVehicleById(vehicleId);
         if (!v || v.ownerId !== member.userId || v.approvalStatus !== "approved") {
-            return { ok: false, message: "Select an approved vehicle first." };
+            return { ok: false, message: "Select an approved vehicle first (UC04 precondition)." };
         }
 
         const facultyAccess = tier === "Faculty";
         const days = tier === "Semester" ? 120 : 365;
         const today = this.store.getCurrentDate();
         const expiry = this.store.addDaysToDate(today, days);
-        const passId = this.store.generateId("P", this.store.passes.length + 1);
+        const passId = this.store.generateId("P", this.store.passes, "passId");
 
         const permit = new ParkingPermit(passId, "", today, expiry, "pending eligibility", tier, facultyAccess, v.vehicleId, member.userId, v.plateNumber);
 
@@ -494,29 +670,37 @@ class PermitController {
             permit.status = "ineligible";
             this.store.passes.push(permit);
             this.store.saveAll();
-            return { ok: false, message: "Eligibility check failed (Faculty tier is Staff-only). Permit marked ineligible." };
+            return { ok: false, permit, message: "Eligibility check failed: Faculty-tier permits require Staff status (UC05)." };
         }
 
         permit.status = "pending payment";
 
-        // Event 2: Payment confirmation (UC16)
+        // Event 2: Payment confirmation via hosted PCI-DSS gateway (UC16 / C4)
         const fee = this.store.getPermitFeeForTier(tier);
         const payRes = this.gateController.processPayment(member.userId, passId, "Permit", fee, simulatePaymentFailure);
         if (!payRes.ok) {
             this.store.passes.push(permit);
             this.store.saveAll();
-            return { ok: false, message: `Payment failed! Permit ${passId} stays in "pending payment" so you can retry.` };
+            return { ok: false, permit, message: `Payment declined. Permit ${passId} stays in "pending payment" so you can retry or cancel.` };
         }
 
         permit.status = "active";
         const qr = permit.generateQR();
         this.store.passes.push(permit);
-        this.store.saveAll();
 
+        const notif = this.store.logNotification(
+            "Email/SMS",
+            member.email,
+            "Permit Issued",
+            `Digital Parking Permit ${passId} (${tier}) is ACTIVE for plate ${v.plateNumber} until ${expiry}. QR: ${qr}`
+        );
+
+        this.store.saveAll();
         return {
             ok: true,
-            message: `Permit ${passId} activated! QR Code: ${qr}`,
-            notification: { recipient: member.email, text: `Digital Parking Permit ${passId} (${tier}) is now ACTIVE. QR: ${qr}` }
+            permit,
+            message: `Permit ${passId} activated until ${expiry}. QR Code: ${qr}`,
+            notification: notif
         };
     }
 
@@ -527,23 +711,30 @@ class PermitController {
         }
         const fee = this.store.getPermitFeeForTier(pp.permitTier);
         const payRes = this.gateController.processPayment(member.userId, pp.passId, "Permit", fee, simulatePaymentFailure);
-        if (!payRes.ok) return { ok: false, message: "Payment retry failed. Permit remains in pending payment." };
+        if (!payRes.ok) return { ok: false, message: "Payment retry declined. Permit remains in pending payment." };
 
         pp.status = "active";
         const qr = pp.generateQR();
+        const notif = this.store.logNotification("Email/SMS", member.email, "Permit Issued", `Permit ${pp.passId} payment confirmed and activated. QR: ${qr}`);
         this.store.saveAll();
-        return {
-            ok: true,
-            message: `Permit ${pp.passId} activated! QR: ${qr}`,
-            notification: { recipient: member.email, text: `Permit ${pp.passId} payment confirmed and activated. QR: ${qr}` }
-        };
+        return { ok: true, message: `Permit ${pp.passId} activated. QR: ${qr}`, notification: notif };
+    }
+
+    cancelPendingPermit(member, passId) {
+        const pp = this.store.findPassById(passId);
+        if (!(pp instanceof ParkingPermit) || pp.ownerId !== member.userId || pp.status !== "pending payment") {
+            return { ok: false, message: "Pending-payment permit not found." };
+        }
+        pp.status = "cancelled";
+        this.store.saveAll();
+        return { ok: true, message: `Permit ${pp.passId} moved to "cancelled".` };
     }
 
     renewExpiredPermit(member, passId, simulatePaymentFailure = false) {
         this.store.refreshPermitExpirations();
         const pp = this.store.findPassById(passId);
-        if (!(pp instanceof ParkingPermit) || pp.ownerId !== member.userId || pp.status !== "expired") {
-            return { ok: false, message: "Expired permit not found." };
+        if (!(pp instanceof ParkingPermit) || pp.ownerId !== member.userId || (pp.status !== "expired" && pp.status !== "active")) {
+            return { ok: false, message: "Permit not eligible for renewal." };
         }
         const days = pp.permitTier === "Semester" ? 120 : 365;
         const newExpiry = this.store.addDaysToDate(this.store.getCurrentDate(), days);
@@ -558,43 +749,50 @@ class PermitController {
 
         pp.status = "active";
         const qr = pp.generateQR();
+        const notif = this.store.logNotification("Email/SMS", member.email, "Permit Issued", `Permit ${pp.passId} renewed until ${newExpiry}. QR: ${qr}`);
         this.store.saveAll();
-        return {
-            ok: true,
-            message: `Permit ${pp.passId} renewed until ${newExpiry}! New QR: ${qr}`,
-            notification: { recipient: member.email, text: `Permit ${pp.passId} renewed until ${newExpiry}. QR: ${qr}` }
-        };
+        return { ok: true, message: `Permit ${pp.passId} renewed until ${newExpiry}. New QR: ${qr}`, notification: notif };
     }
 
+    // Visitor Passes (UC06, UC07)
     sponsorVisitorPass(staff, name, email, phone, rawPlate, days) {
-        if (staff.memberType !== "Staff") return { ok: false, message: "Only Staff may sponsor visitors." };
+        if (staff.memberType !== "Staff") return { ok: false, message: "Only Staff may sponsor official visitors (S8)." };
         const plate = this.store.normalizePlate(rawPlate);
         const dur = Math.max(1, Number(days) || 1);
-        if (!name.trim() || !plate) return { ok: false, message: "Visitor name and license plate are required." };
+        if (!String(name || "").trim() || !plate) return { ok: false, message: "Visitor name and license plate are required." };
 
-        const visitorZone = this.store.findZoneById("Z3");
+        const visitorZone = this.store.findZoneById("Z6");
         if (visitorZone && visitorZone.getAvailableSpaces() === 0) {
-            return { ok: false, message: "Visitor East Lot (Z3) is currently full." };
+            return { ok: false, message: "Visitor Lot (Z6) is currently full." };
         }
 
         const today = this.store.getCurrentDate();
         const expiry = this.store.addDaysToDate(today, dur);
-        const visitorId = this.store.generateId("U", this.store.users.length + 1);
-        const token = `VIS-TOKEN-${this.store.users.length + 1}`;
-        this.store.users.push(new Visitor(visitorId, name.trim(), email.trim() || "guest@example.com", phone.trim() || "N/A", token, expiry));
+        const visitorId = this.store.generateId("U", this.store.users, "userId");
+        const token = `VIS-${Math.floor(1000 + Math.random() * 9000)}-${this.store.users.length + 1}`;
+        this.store.users.push(new Visitor(visitorId, name.trim(), String(email || "").trim() || "guest@example.com", String(phone || "").trim() || "N/A", token, expiry, false));
 
-        const passId = this.store.generateId("VP", this.store.passes.length + 1);
+        const passId = this.store.generateId("VP", this.store.passes, "passId");
         const vPass = new VisitorPass(passId, "", today, expiry, "pending", plate, false, visitorId, "");
         if (staff.sponsorVisitorPass(passId)) {
             vPass.approveByHost(staff.userId);
         }
         this.store.passes.push(vPass);
-        this.store.saveAll();
 
+        const notif = this.store.logNotification(
+            "Email/SMS",
+            String(email || "").trim() || name.trim(),
+            "Visitor Pass Issued",
+            `Visitor Pass ${passId} sponsored by ${staff.fullName} for plate ${plate}. Token: ${token} | QR: ${vPass.qrCode}`
+        );
+
+        this.store.saveAll();
         return {
             ok: true,
-            message: `Sponsored Visitor Pass ${passId} issued! Portal Token: ${token} | QR: ${vPass.qrCode}`,
-            notification: { recipient: email.trim() || name, text: `Visitor Pass ${passId} sponsored by ${staff.fullName}. Token: ${token} | QR: ${vPass.qrCode}` }
+            pass: vPass,
+            token,
+            message: `Sponsored Visitor Pass ${passId} issued for ${plate}. Token: ${token} | QR: ${vPass.qrCode}`,
+            notification: notif
         };
     }
 
@@ -603,14 +801,14 @@ class PermitController {
         const dur = Math.max(1, Number(days) || 1);
         if (!visitor.requestPass(plate)) return { ok: false, message: "Please enter a valid license plate." };
 
-        const visitorZone = this.store.findZoneById("Z3");
+        const visitorZone = this.store.findZoneById("Z6");
         if (visitorZone && visitorZone.getAvailableSpaces() === 0) {
-            return { ok: false, message: "Visitor parking quota is full today." };
+            return { ok: false, message: "Visitor parking quota is full today. Please choose another date." };
         }
 
         const today = this.store.getCurrentDate();
         const expiry = this.store.addDaysToDate(today, dur);
-        const passId = this.store.generateId("VP", this.store.passes.length + 1);
+        const passId = this.store.generateId("VP", this.store.passes, "passId");
         const fee = this.store.policies.visitorDailyFee * dur;
 
         const payRes = this.gateController.processPayment(visitor.userId, passId, "VisitorPass", fee, simulatePaymentFailure);
@@ -619,16 +817,24 @@ class PermitController {
         const vPass = new VisitorPass(passId, "", today, expiry, "active", plate, false, visitor.userId, "");
         const qr = vPass.generateQR();
         this.store.passes.push(vPass);
-        this.store.saveAll();
 
+        const notif = this.store.logNotification(
+            "Email/SMS",
+            visitor.email,
+            "Visitor Pass Issued",
+            `Temporary Visitor Pass ${passId} is active for ${plate} until ${expiry}. QR: ${qr}`
+        );
+
+        this.store.saveAll();
         return {
             ok: true,
-            message: `Visitor Pass ${passId} is ACTIVE until ${expiry}! QR: ${qr}`,
-            notification: { recipient: visitor.email, text: `Your Visitor Pass ${passId} is active until ${expiry}. QR: ${qr}` }
+            pass: vPass,
+            message: `Visitor Pass ${passId} is ACTIVE until ${expiry}. QR: ${qr}`,
+            notification: notif
         };
     }
 
-    // Admin workflows (UC03, FR11)
+    // Admin Workflows (UC03, UC19, UC20, C5, X5)
     openVehicleForReview(vehicleId) {
         const v = this.store.findVehicleById(vehicleId);
         if (!v || v.approvalStatus !== "pending") return { ok: false, message: "Pending vehicle not found." };
@@ -637,21 +843,29 @@ class PermitController {
         return { ok: true, message: `Vehicle ${v.vehicleId} (${v.plateNumber}) moved: pending → under review.` };
     }
 
-    decideVehicleApproval(admin, vehicleId, approve) {
+    decideVehicleApproval(admin, vehicleId, approve, reason = "") {
         const v = this.store.findVehicleById(vehicleId);
         if (!v || (v.approvalStatus !== "pending" && v.approvalStatus !== "under review")) {
-            return { ok: false, message: "Vehicle not eligible for review." };
+            return { ok: false, message: "Vehicle is not eligible for review." };
         }
         admin.approveVehicle(vehicleId, approve);
-        v.updateApprovalStatus(approve ? "approved" : "rejected");
-        this.store.saveAll();
+        v.updateApprovalStatus(approve ? "approved" : "rejected", approve ? "" : String(reason || "Documentation mismatch").trim());
 
         const owner = this.store.findUserById(v.ownerId);
-        return {
-            ok: true,
-            message: `Vehicle ${v.vehicleId} (${v.plateNumber}) marked "${v.approvalStatus}".`,
-            notification: owner ? { recipient: owner.email, text: `Your vehicle ${v.plateNumber} registration was ${v.approvalStatus}.` } : null
-        };
+        let notif = null;
+        if (owner) {
+            notif = this.store.logNotification(
+                "Email/SMS",
+                owner.email,
+                "Vehicle Review",
+                approve
+                    ? `Vehicle ${v.plateNumber} (${v.vehicleId}) was APPROVED. You may now apply for a permit.`
+                    : `Vehicle ${v.plateNumber} (${v.vehicleId}) was REJECTED. Reason: ${v.rejectionReason}`
+            );
+        }
+
+        this.store.saveAll();
+        return { ok: true, message: `Vehicle ${v.vehicleId} (${v.plateNumber}) marked "${v.approvalStatus}".`, notification: notif };
     }
 
     updateZoneCapacity(admin, zoneId, newCap) {
@@ -684,7 +898,7 @@ class PermitController {
         this.store.policies.anprConfidenceThreshold = thresh;
         this.store.syncGateThresholds();
         this.store.saveAll();
-        return { ok: true, message: "Parking policies & ANPR threshold updated prospectively across all gates." };
+        return { ok: true, message: "Parking policies & ANPR threshold updated prospectively across all 6 gates." };
     }
 
     toggleGateOnline(gateId) {
@@ -695,20 +909,93 @@ class PermitController {
         return { ok: true, message: `Gate ${g.gateId} is now ${g.isOnline ? "ONLINE" : "OFFLINE (Manual Guard Fallback)"}.` };
     }
 
+    toggleZoneCounterOnline(zoneId) {
+        const z = this.store.findZoneById(zoneId);
+        if (!z) return { ok: false, message: "Zone not found." };
+        z.counterOnline = !z.counterOnline;
+        this.store.saveAll();
+        return {
+            ok: true,
+            message: `${z.zoneName} gate counter is now ${z.counterOnline ? "ONLINE (Live)" : "OFFLINE (Estimated — UC10)"}.`
+        };
+    }
+
     toggleMemberSisStatus(ssoId) {
         const m = this.store.findMemberBySsoId(ssoId);
         if (!m) return { ok: false, message: "University member not found." };
         m.isActive = !m.isActive;
+        let notif = null;
         if (!m.isActive) {
             this.store.deactivateMemberPermits(m.userId);
+            notif = this.store.logNotification(
+                "Email/SMS",
+                m.email,
+                "SIS/HR Deactivation",
+                "Your university status changed to inactive; active parking permits have been deactivated."
+            );
             this.store.saveAll();
-            return {
-                ok: true,
-                message: `${m.fullName} marked INACTIVE in SIS/HR. All active permits deactivated.`,
-                notification: { recipient: m.email, text: "Your university status changed to inactive; active parking permits have been deactivated." }
-            };
+            return { ok: true, message: `${m.fullName} marked INACTIVE in SIS/HR. All active permits deactivated.`, notification: notif };
         }
         this.store.saveAll();
         return { ok: true, message: `${m.fullName} marked ACTIVE in SIS/HR.` };
+    }
+
+    // UC20: CSV Export Generators
+    generateOccupancyCsv() {
+        const rows = [["ZoneID", "ZoneName", "Access", "Capacity", "Occupied", "Free", "UtilizationPct", "CounterStatus", "Entries", "Exits"]];
+        this.store.zones.forEach((z) => {
+            const entries = this.store.gateLogs.filter((l) => l.zoneId === z.zoneId && l.direction === "Entry" && (l.decision === "Approved" || l.decision === "Manual Override Approved")).length;
+            const exits = this.store.gateLogs.filter((l) => l.zoneId === z.zoneId && l.direction === "Exit" && (l.decision === "Exit Granted" || l.decision === "Approved" || l.decision === "Manual Override Approved")).length;
+            const util = z.totalCapacity ? ((z.currentOccupancy / z.totalCapacity) * 100).toFixed(1) : "0.0";
+            rows.push([z.zoneId, `"${z.zoneName}"`, `"${z.accessLabel}"`, z.totalCapacity, z.currentOccupancy, z.getAvailableSpaces(), util, z.counterOnline ? "Live" : "Estimated", entries, exits]);
+        });
+        return rows.map((r) => r.join(",")).join("\n");
+    }
+
+    generateFinancialCsv() {
+        const rows = [["TransactionID", "Date", "UserID", "Type", "ReferenceID", "AmountEGP", "RefundedEGP", "Status"]];
+        this.store.transactions.forEach((t) => {
+            rows.push([t.transactionId, t.paidAt, t.userId, t.paymentType, t.referenceId, t.amount.toFixed(2), t.refundedAmount.toFixed(2), `"${t.status}"`]);
+        });
+        return rows.map((r) => r.join(",")).join("\n");
+    }
+
+    // NFR6: Egyptian PDPL Law No. 151 of 2020 — purge closed visitor records
+    purgeClosedVisitorRecords() {
+        const today = this.store.getCurrentDate();
+        const beforeCount = this.store.users.filter((u) => u instanceof Visitor).length;
+        const retainedUsers = [];
+        let purgedCount = 0;
+
+        this.store.users.forEach((u) => {
+            if (!(u instanceof Visitor)) {
+                retainedUsers.push(u);
+                return;
+            }
+            const passes = this.store.passes.filter((p) => p instanceof VisitorPass && p.visitorId === u.userId);
+            const hasActivePass = passes.some((p) => p.status === "active" && today <= p.validUntil);
+            const plates = passes.map((p) => p.temporaryPlate);
+            const hasOpenCitation = this.store.citations.some(
+                (c) => plates.includes(c.citedPlate) && (c.status === "issued (unpaid)" || c.status === "under appeal" || (c.status === "reduced" && !c.wasPaid))
+            );
+            const hasValidToken = u.isTokenValid(today);
+
+            if (!hasActivePass && !hasOpenCitation && !hasValidToken) {
+                purgedCount += 1;
+            } else {
+                retainedUsers.push(u);
+            }
+        });
+
+        this.store.users = retainedUsers;
+        this.store.saveAll();
+        return {
+            ok: true,
+            purgedCount,
+            remainingVisitors: beforeCount - purgedCount,
+            message: purgedCount > 0
+                ? `PDPL Purge completed: removed ${purgedCount} closed visitor record(s). Active/open visitors retained: ${beforeCount - purgedCount}.`
+                : "PDPL Purge check: no closed visitor records eligible for removal (all visitors have active tokens, passes, or open citations)."
+        };
     }
 }
