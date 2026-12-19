@@ -207,6 +207,8 @@ void PermitController::handleVisitorLogin() {
         view.showError("Invalid or expired visitor token.");
         return;
     }
+    visitor->setOneTimeToken("", "");
+    storage->saveAll();
     view.showMessage("Welcome, " + visitor->getFullName() + " [Visitor]");
     runVisitorMenu(*visitor);
 }
@@ -498,6 +500,10 @@ void PermitController::applyForPermit(UniversityMember& member) {
     view.showMessage("2. Annual   (" + view.formatMoney(pol.annualPermitFee) + ", 365 days)");
     view.showMessage("3. Faculty  (" + view.formatMoney(pol.facultyPermitFee) + ", 365 days, Staff only)");
     int tierChoice = view.promptInt("Choose tier (1-3)");
+    if (tierChoice < 1 || tierChoice > 3) {
+        view.showError("Invalid permit tier selection.");
+        return;
+    }
 
     string tier = (tierChoice == 2) ? "Annual" : (tierChoice == 3 ? "Faculty" : "Semester");
     int days = (tierChoice == 1) ? 120 : 365;

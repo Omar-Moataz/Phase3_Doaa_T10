@@ -39,11 +39,17 @@ Right Panel — "Demo Accounts (Phase 3 Evaluation)":
 TOP HORIZONTAL NAVIGATION BAR (ROLE-ADAPTIVE)
 ========================================================================
   After signing in, the white bar directly beneath the green header shows
-  only the tabs permitted for your role (RBAC — NFR4), plus shared tools:
-    - Role Tabs    : Overview | Vehicles & Permits | Visitor Passes |
-                     Citations & Appeals | Enforcement | Appeals Review |
-                     Admin & Policies | Finance & Refunds
-    - Shared Tools : Gate Console | NFR & Security | System Tests
+  strictly the tabs permitted for your role (RBAC — NFR4):
+    - Student         : Overview | Vehicles & Permits | Citations & Appeals
+    - Staff           : Overview | Vehicles & Permits | Visitor Passes | Citations & Appeals
+    - Visitor         : Overview | Visitor Passes | Citations & Appeals
+    - Officer / Guard : Enforcement | Lot Availability | Gate Console
+    - Supervisor      : Appeals Review | Lot Availability
+    - Admin (adm501)  : Admin & Policies | Lot Availability | Gate Console |
+                        NFR & Security | System Tests
+    - Finance Staff   : Finance & Refunds | Lot Availability
+  Evaluation Tools (Gate Console, NFR & Security, System Tests) are also
+  accessible directly from the Sign-In header prior to login.
 
 ========================================================================
 ROLE 1: STUDENT (Ahmed Ali — SSO: stu101)
@@ -145,7 +151,7 @@ ROLE 8: FINANCE STAFF (Nadia Finance — SSO: fin601)
   - "Download CSV Report (Financial)" button (UC20).
 
 ========================================================================
-SHARED TOOLS (AVAILABLE TO ALL ROLES)
+EVALUATION & SYSTEM TOOLS (SIGN-IN HEADER / ADMIN; GATE CONSOLE ALSO OFFICER)
 ========================================================================
 
 1. GATE CONSOLE (UC08 / UC09 / NFR1 / C5)

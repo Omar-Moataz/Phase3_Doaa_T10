@@ -254,20 +254,21 @@ class WebView {
         } else if (this.currentRole === "EnforcementOfficer") {
             items.push({ id: "enforcement", label: "Enforcement", badge: flaggedCount });
             items.push({ id: "overview", label: "Lot Availability" });
+            items.push({ id: "gateConsole", label: "Gate Console", badge: 0 });
         } else if (this.currentRole === "SecuritySupervisor") {
             items.push({ id: "appeals", label: "Appeals Review", badge: pendingAppealCount });
             items.push({ id: "overview", label: "Lot Availability" });
         } else if (this.currentRole === "ParkingAdministrator") {
             items.push({ id: "admin", label: "Admin & Policies", badge: pendingVehCount });
             items.push({ id: "overview", label: "Lot Availability" });
+            items.push({ id: "gateConsole", label: "Gate Console", badge: flaggedCount });
+            items.push({ id: "nfr", label: "NFR & Security" });
+            items.push({ id: "tests", label: "System Tests" });
         } else if (this.currentRole === "FinanceStaff") {
             items.push({ id: "finance", label: "Finance & Refunds" });
             items.push({ id: "overview", label: "Lot Availability" });
         }
 
-        items.push({ id: "gateConsole", label: "Gate Console", badge: this.currentRole === "EnforcementOfficer" ? 0 : flaggedCount });
-        items.push({ id: "nfr", label: "NFR & Security" });
-        items.push({ id: "tests", label: "System Tests" });
         return items;
     }
 
@@ -653,8 +654,8 @@ class WebView {
         const unpaidCits = myCitations.filter((c) => c.status === "issued (unpaid)" || (c.status === "reduced" && !c.wasPaid));
         const unpaidSum = unpaidCits.reduce((s, c) => s + c.fineAmount, 0);
 
-        const recentLogs = (isMember || isVisitor) && plates.length
-            ? this.store.gateLogs.filter((l) => plates.includes(l.capturedPlate)).slice(0, 4)
+        const recentLogs = (isMember || isVisitor)
+            ? (plates.length ? this.store.gateLogs.filter((l) => plates.includes(l.capturedPlate)).slice(0, 4) : [])
             : this.store.gateLogs.slice(0, 5);
 
         const subtitle = isMember
@@ -698,7 +699,7 @@ class WebView {
                                                 <td class="mono"><strong>${this.esc(this.plateText(v.plateNumber))}</strong></td>
                                                 <td>${this.esc(v.makeModel)}</td>
                                                 <td>${this.esc(v.vehicleType)}</td>
-                                                <td>${this.statusPill(v.approvalStatus === "pending" ? "Pending Approval" : v.approvalStatus)}</td>
+                                                <td>${this.statusPill(v.approvalStatus === "pending" ? "Pending Approval" : v.approvalStatus === "approved" ? "Approved" : v.approvalStatus === "under review" ? "Under Review" : v.approvalStatus === "rejected" ? "Rejected" : v.approvalStatus)}</td>
                                             </tr>
                                         `).join("") || '<tr><td colspan="5" class="muted">No vehicles registered yet. Click "+ Register Vehicle" to add one.</td></tr>'}
                                     </tbody>
