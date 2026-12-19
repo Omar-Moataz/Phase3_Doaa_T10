@@ -119,6 +119,12 @@ In the web portal, open the **System Tests** tab and click **Run All 18 Acceptan
 
 *(You can also create new accounts for any of the 7 roles directly from the main menu in `scpms.exe` option `5` or via `+ Create a new account` in `web/scpms.html`.)*
 
+### C++ Console Menu Walkthrough (`scpms.exe`)
+
+- **Main Menu:** `1` University SSO Login · `2` Visitor Token Login · `3` Simulate Gate Entry/Exit · `4` View Demo Login IDs · `5` Create New Account (`UC01`) · `6` NFR & Compliance Tools (`NFR1` 500-tx benchmark, `NFR2/UC10` gate & counter toggle, `NFR4` PCI-DSS/RBAC audit, `NFR6` PDPL purge)
+- **Admin Menu (`adm501`):** `1` Review Vehicles · `2` Configure Policies & Gate/Counter Online-Offline · `3` Occupancy Report · `4` SIS/HR Status Toggle · `5` Live Availability · `6` Export Occupancy CSV (`data/report_occupancy.csv`) · `7` NFR & Compliance Tools
+- **Finance Menu (`fin601`):** `1` Transaction Logs · `2` Process Refund · `3` Financial Report · `4` Export Financial CSV (`data/report_finance.csv`)
+
 ---
 
 ## 6. Strict C++ Coding Style Rules Verified

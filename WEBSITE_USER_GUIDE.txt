@@ -1,284 +1,189 @@
 ========================================================================
-   CAIRO UNIVERSITY (FCAI) - SCPMS WEB PORTAL COMPLETE USER GUIDE
-   Step-by-Step Walkthrough for All User Roles & Shared Tools
+   CAIRO UNIVERSITY (FCAI) - SCPMS COMPLETE USER GUIDE
+   Redesigned Institutional Web Portal (web/scpms.html) & C++ Console
 ========================================================================
 
-HOW TO OPEN THE WEBSITE
+HOW TO OPEN & RUN
 ------------------------------------------------------------------------
-1. Go to the project folder and open the "web" subfolder.
-2. Double-click "scpms.html" (opens directly in Chrome, Edge, or Firefox).
-   - 100% offline-ready: no server, no Node.js, and no internet needed.
-3. All actions you perform are automatically saved in browser storage.
-4. To restore all original demo data at any time, click "Reset Demo"
-   in the top-right corner of the dark navy utility bar.
+  Web Portal (100% Offline — no server or Node.js required):
+    - Double-click "web\scpms.html"  (or run: start web\scpms.html)
+    - Uses Deep Heritage Green (#14452F) & Academic Gold (#B8902E) theme,
+      warm paper canvas (#FAF9F6), rounded flat cards, and lightweight
+      event-driven animations (0% idle CPU/GPU).
+    - All actions persist in browser storage. Click "Reset Demo" in the
+      top-right green header anytime to restore default seeded data.
 
-TOP BAR & NAVIGATION OVERVIEW
-------------------------------------------------------------------------
-- Top Utility Bar:
-    * Shows live Cairo University clock (HH:MM:SS).
-    * Shows Campus Lot Operating Hours status (A11 / NFR2):
-      "Lots OPEN (07:30-17:00) • Portal 24/7" or
-      "Lots CLOSED (07:30-17:00) • Portal 24/7".
-    * Shows live page render speed: "Render: X.X ms (<2s NFR1)".
-    * "Reset Demo" button to restore default seeded data.
-
-- Main Navy Navigation Bar:
-    * Login / Dashboard  : Sign in or return to your role portal.
-    * Live Availability  : Real-time zone space counters (1s refresh).
-    * Gate Simulator     : Test ANPR camera / QR scanner & barrier gates.
-    * Acceptance Tests   : Run the 18 automated Section 10 tests ("System Tests" tab).
-    * Session Pill + Logout (appears after signing in).
+  C++17 Console App & Automated Tests:
+    - Compile : .\build.bat
+    - Run CLI : .\scpms.exe
+    - Python  : C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v
+                (Or: python -m unittest discover -s tests -v)
 
 ========================================================================
-ROLE 1: STUDENT (Ahmed Ali - SSO: stu101)
+SIGN-IN SCREEN (UC01 / FR01 / NFR5)
 ========================================================================
-How to Sign In:
-  On the Login screen ("University SSO Directory" tab), click
-  "Sign in via SSO" on the "Ahmed Ali" (STUDENT) card, or type "stu101"
-  into the manual SSO box at the bottom and click "Authenticate SSO".
+Left Panel — "Sign in to Campus Parking":
+  - "University SSO" tab       : Enter any SSO/Login ID and click "Sign in".
+  - "Visitor One-Time Link" tab: Enter a single-use token (VIS-TOKEN-01).
+                                 Reusing or entering EXPIRED-999 is blocked (AT-03).
+  - "+ Create a new account"   : Opens modal to register a brand-new account
+                                 for ANY of the 7 roles (Student, Staff, Visitor
+                                 with auto-generated single-use token, Officer,
+                                 Supervisor, Admin, or Finance Staff).
 
-What You Can Do:
-1. Overview & My QR Pass Tab:
-   - View live parking availability across Zone A, Zone B, and Zone C.
-   - View your active Semester Parking Permit (P1) for plate ABC123.
-   - Notice the official QR code (QR-P1-ACTIVE) and the live
-     "60s QR Window" countdown timer (Phase 1 Glossary 4.1).
+Right Panel — "Demo Accounts (Phase 3 Evaluation)":
+  - Click any blue "Fill" link (stu101, stf201, off301, sup401, adm501,
+    fin601, stu999, VIS-TOKEN-01) to auto-fill the Sign-In box.
+
+========================================================================
+TOP HORIZONTAL NAVIGATION BAR (ROLE-ADAPTIVE)
+========================================================================
+  After signing in, the white bar directly beneath the green header shows
+  only the tabs permitted for your role (RBAC — NFR4), plus shared tools:
+    - Role Tabs    : Overview | Vehicles & Permits | Visitor Passes |
+                     Citations & Appeals | Enforcement | Appeals Review |
+                     Admin & Policies | Finance & Refunds
+    - Shared Tools : Gate Console | NFR & Security | System Tests
+
+========================================================================
+ROLE 1: STUDENT (Ahmed Ali — SSO: stu101)
+========================================================================
+1. Overview Tab:
+   - "Campus Parking Lots - Live Availability": All 6 lots (Lot A - Lot F)
+     with thin 4px color-coded fill bars (green Open, amber Limited/Faculty,
+     red Full) and tinted status pills (Open, Faculty Only, Staff Only, Visitor).
+   - "Registered Vehicles": Shows Vehicle ID, Plate, Make & Model, Type,
+     and Approval Status, plus "+ Register Vehicle".
+   - "Active Permit" card (ivory-gold header band): Permit P1 (ABC123),
+     emerald "Active / Verified" pill, inline SVG QR code, and links to
+     "Download QR Code", "Print Permit Copy", "Renew permit", and
+     "Update contact info".
+   - "Fines & Violations" card (rose border when unpaid fines exist):
+     Shows CIT1 (200.00 EGP Unpaid) with "View or appeal" link.
+   - "Recent Access Logs": Recent gate events for your vehicles.
 
 2. Vehicles & Permits Tab:
-   - Register a Vehicle (UC02):
-     * Enter a plate (or click "Car: CAI-450" / "Motorcycle: MOTO-77"),
-       select Car or Motorcycle, and click "Submit Vehicle for Approval".
-     * The vehicle appears in "My Registered Vehicles" with status
-       "pending" until Admin Sara approves or rejects it.
-     * Note: If a vehicle is rejected by Admin, a "Resubmit" button
-       appears so you can correct it and send it back to "pending".
-   - Apply for a Parking Permit (FR02 / UC04):
-     * Select an approved vehicle (e.g., V1 - ABC123) and a tier
-       (Semester 500 EGP or Annual 900 EGP).
-     * Tip: Try choosing "Faculty" as a student to see eligibility
-       rejection ("ineligible"), OR tick "Simulate declined gateway
-       payment" to see the permit stay in "pending payment" and then
-       click "Retry Pay" in "My Permit History" to activate it!
+   - Register a Vehicle (UC02): Enter License Plate (supports Arabic &
+     Latin normalization, e.g., "س ص ١٢٣" or "CAI-450"), Type, and
+     Make & Model, then click "Submit for Approval".
+   - Rejected vehicles show a "Resubmit" button; approved vehicles show
+     an "Update" button (resets status to "pending" for Admin re-review).
+   - Apply for Parking Permit (UC04/UC05/UC16): Select an approved vehicle
+     and tier (Semester 500 / Annual 900 / Faculty 700 EGP Staff-Only).
+     Optional checkbox simulates a declined payment (stays in "pending
+     payment" so you can click "Retry Pay" or "Cancel").
 
-3. Fines & Appeals Tab (FR08 / UC12-UC14):
-   - You start with one seeded unpaid citation: CIT1 (200.00 EGP).
-   - Click "Pay Fine" to settle it immediately via hosted card payment,
-     OR click "Submit Appeal", click the sample reason pill, and submit
-     it to the Security Supervisor for review.
-   - Note: You can even appeal AFTER paying a fine (triggers a Finance
-     Staff refund if the Supervisor reduces or waives it!).
+3. Citations & Appeals Tab (UC12-UC14, UC18):
+   - Pay unpaid CIT1 via hosted PCI-DSS checkout (zero card storage), or
+     click "Submit Appeal" (duplicate appeals are blocked — AT-12).
+   - View your personal X6 notifications log at the bottom.
 
 ========================================================================
-ROLE 2: INACTIVE STUDENT (Omar Graduated - SSO: stu999)
+ROLE 2: INACTIVE STUDENT (Omar Graduated — SSO: stu999)
 ========================================================================
-How to Test (AT-02 / FR01):
-  1. On the Login screen, notice "Omar Graduated" has a red top border
-     and an "INACTIVE" badge (graduated in SIS/HR).
-  2. Click "Sign in via SSO" (or type "stu999" manually).
-  3. Expected Result: Login is blocked with an "Access DENIED ... INACTIVE"
-     toast notification and no dashboard opens.
+  - Fill & sign in with "stu999".
+  - Login is blocked with an "Access DENIED ... INACTIVE" banner (AT-02).
 
 ========================================================================
-ROLE 3: FACULTY / STAFF HOST (Dr. Mona Hassan - SSO: stf201)
+ROLE 3: FACULTY / STAFF HOST (Dr. Mona Hassan — SSO: stf201)
 ========================================================================
-How to Sign In:
-  Click "Sign in via SSO" on "Dr. Mona Hassan" (STAFF / stf201).
-
-What You Can Do (in addition to all Student features):
-1. Renew an Expired Faculty Permit:
-   - Go to "Vehicles & Permits" -> "My Permit History".
-   - Find permit P2 (STF456, Faculty tier, status: "expired").
-   - Click "Renew" to pay the renewal fee and reactivate P2 with a
-     fresh QR code and 365-day validity.
-2. Apply for Faculty-Only Tier Permits:
-   - Staff members pass the eligibility check for the "Faculty" tier
-     (which unlocks Faculty-Only Zone B / Gate G3).
-3. Update an Approved Vehicle (Staff Workflow):
-   - In "My Registered Vehicles", click "Update" on an approved vehicle
-     to modify its plate/type (automatically returns to "pending" for
-     Admin re-approval per the Vehicle State Transition Diagram).
-4. Sponsor an Official Visitor (FR03 / UC07):
-   - Open the "Sponsor Visitor" tab.
-   - Click "Fill Sample Guest (VIS-777)" (or type custom guest details)
-     and click "Approve & Issue Visitor Pass".
-   - A Host-Sponsored Visitor Pass QR card appears immediately, and
-     the notification toast shows the visitor's one-time portal token
-     and QR code.
+  - Includes all Student features plus:
+    1. Renew expired Faculty Permit P2 (STF456) in "Vehicles & Permits".
+    2. Eligible for "Faculty" tier permits (grants access to Lot B / G3).
+    3. "Visitor Passes" tab (UC07): Pre-register & sponsor external guests
+       ("Fill sample guest (VIS-777)" -> "Approve & Issue Visitor Pass").
 
 ========================================================================
-ROLE 4: EXTERNAL VISITOR (Khaled Guest - Token: VIS-TOKEN-01)
+ROLE 4: EXTERNAL VISITOR (Khaled Guest — Token: VIS-TOKEN-01)
 ========================================================================
-How to Sign In:
-  1. On the Login screen, click the "Visitor Guest Portal" tab.
-  2. Click "Open Visitor Portal" on the "Khaled Guest" card (or enter
-     "VIS-TOKEN-01" in the token box and click "Verify Token & Continue").
-  - Negative Test (AT-03): Click the "Invalid: EXPIRED-999" sample pill
-    and submit to verify rejected token handling.
-
-What You Can Do:
-1. Overview & Digital Pass Tab:
-   - View live campus parking availability and your active temporary
-     Visitor Pass QR cards.
-2. Request New Pass Tab (FR03 / UC06):
-   - Click a sample pill ("Guest: GST-200" or "Guest: VIS-505"), choose
-     duration in days (50 EGP/day), and click "Pay Entry Fee & Issue
-     Digital Pass".
-   - You are automatically taken to Overview where your new digital QR
-     pass appears (valid for Zone C and Gates G4/G1!).
-3. Fines & Appeals Tab:
-   - View, pay, or appeal any citations issued to your temporary plate.
+  - Sign in via the "Visitor One-Time Link" tab (token is consumed on use
+    so reusing it is blocked per AT-03; create a new Visitor or click
+    "Reset Demo" if needed).
+  - "Visitor Passes" tab (UC06): Request a temporary paid pass (GST-200 /
+    VIS-505, 50 EGP/day) and view your digital QR pass card.
+  - "Citations & Appeals" tab: View, pay, or appeal fines on guest plates.
 
 ========================================================================
-ROLE 5: ENFORCEMENT OFFICER / GATE GUARD (Officer Tarek - SSO: off301)
+ROLE 5: ENFORCEMENT OFFICER / GATE GUARD (Officer Tarek — SSO: off301)
 ========================================================================
-How to Sign In:
-  Click "Sign in via SSO" on "Officer Tarek" (OFFICER / off301).
-
-What You Can Do:
-1. Plate Check & Citation Tab (FR07 / UC11):
-   - License Plate Lookup:
-     * Click "Valid: ABC123" and click "Verify Permit Status" -> shows
-       green AUTHORIZED status (or check Zone B Faculty-Only -> shows
-       VIOLATION because student permits are not allowed in Zone B!).
-     * Click "Unregistered: UNREG999" -> shows red VIOLATION status.
-   - Issue Digital Citation:
-     * The looked-up plate auto-fills into "Cited Plate".
-     * Select Zone and Violation Type, click the sample evidence pill
-       ("photo_violation_evidence.jpg" - mandatory per UC11), and click
-       "Issue Citation (200.00 EGP)".
-2. Guard Review Queue Tab (FR06 / UC09):
-   - Shows any low-confidence ANPR reads (< 85%) or offline gate events
-     flagged from the Gate Simulator.
-   - Click "Approve & Open Barrier" (opens barrier, updates zone count,
-     logs Manual Override Approved) or "Deny Entry".
-3. Recent Citations Tab:
-   - View all citations issued across campus with their current statuses.
+  - "Manual Gate Guard Review Queue" (UC09): Approve & Open or Deny any
+    low-confidence (< 85%) or offline gate events flagged from Gate Console.
+  - "License Plate Lookup" (FR07): Check ABC123 or UNREG999 against any lot.
+  - "Issue Digital Citation" (UC11): Requires mandatory photographic
+    evidence reference (sample link: photo_violation_evidence.jpg).
+  - "Issued Citations Register": Full table of campus citations.
 
 ========================================================================
-ROLE 6: SECURITY SUPERVISOR (Supervisor Hany - SSO: sup401)
+ROLE 6: SECURITY SUPERVISOR (Supervisor Hany — SSO: sup401)
 ========================================================================
-How to Sign In:
-  Click "Sign in via SSO" on "Supervisor Hany" (SUPERVISOR / sup401).
-
-What You Can Do:
-1. Pending Appeals Tab (FR09 / UC15):
-   - Tip: If the queue is empty, first sign in as Student "stu101",
-     go to "Fines & Appeals", and submit an appeal on CIT1.
-   - Back as Supervisor Hany, review the driver's reason and evidence.
-   - Choose a Decision:
-     * "Uphold Fine"  : Keeps original fine unchanged.
-     * "Reduce Fine"  : Enter a lower amount (e.g., 100 EGP).
-     * "Waive Fine"   : Reduces fine to 0.00 EGP.
-   - Enter a mandatory official Justification and click
-     "Record Adjudication".
-   - If the driver had already paid the fine before appealing, reducing
-     or waiving it automatically flags a refund task for Finance Staff!
-2. Resolved History Tab:
-   - Audit log of all closed appeals, decisions, and justifications.
+  - "Pending Appeals Queue" (UC15): Choose Uphold, Reduce (enter lower
+    EGP amount), or Waive (0 EGP) with a mandatory written justification.
+    If the citation was already paid, reducing/waiving queues a Finance
+    Staff refund automatically (UC17).
+  - "Resolved Appeals": Full audit history of completed decisions.
 
 ========================================================================
-ROLE 7: PARKING ADMINISTRATOR (Admin Sara - SSO: adm501)
+ROLE 7: PARKING ADMINISTRATOR (Admin Sara — SSO: adm501)
 ========================================================================
-How to Sign In:
-  Click "Sign in via SSO" on "Admin Sara" (ADMIN / adm501).
-
-What You Can Do:
-1. Dashboard & Approvals Tab (UC03):
-   - View Live Campus Parking Availability right below the welcome hero.
-   - Under "Admin Summary - Vehicle Approvals", find pending vehicle V3
-     (CAI909, Motorcycle).
-   - Click "Open Review" (moves pending -> under review), then click
-     "Approve" or "Reject".
-2. Policies & Gates Tab (FR11 / UC19 / C5):
-   - Edit Semester, Annual, Faculty, Visitor fees, Default Fine Rate,
-     and ANPR Confidence Threshold (%), then click "Save Policy Changes".
-   - Update individual Zone Capacities (cannot go below current occupancy).
-   - Toggle Campus Barrier Gates between ONLINE and OFFLINE.
-3. Occupancy & GateLogs Tab (UC20):
-   - View campus-wide capacity, occupied spaces, utilization %, per-zone
-     entries/exits table, and the full GateLog audit register.
-4. SIS/HR Status Tab (X5 Simulation):
-   - Click "Mark Inactive" on any active university member (e.g., Ahmed
-     Ali) to simulate graduation/departure - this immediately deactivates
-     all their active permits! Click "Reactivate" to restore them.
+  - "Vehicle Registration Approvals" (UC03): Open Review -> Approve or
+    Reject (with mandatory reason) pending vehicles (e.g., V3 / CAI909).
+  - "Configure Parking Policies" (UC19): Edit permit fees, visitor fee,
+    default fine rate, and ANPR threshold (%) across all 6 gates.
+  - "Zone Capacities & Counter Status" (UC10): Update capacities (cannot
+    go below current occupancy) and toggle any zone counter Online /
+    Estimated.
+  - "University SIS/HR Membership Simulator" (X5 / NFR5): Toggle any
+    member Active / Inactive (deactivating revokes active permits).
+  - "Download CSV Report (Occupancy)" button (UC20).
 
 ========================================================================
-ROLE 8: FINANCE STAFF (Nadia Finance - SSO: fin601)
+ROLE 8: FINANCE STAFF (Nadia Finance — SSO: fin601)
 ========================================================================
-How to Sign In:
-  Click "Sign in via SSO" on "Nadia Finance" (FINANCE / fin601).
-
-What You Can Do:
-- Top KPI Cards show live Gross Revenue, Total Refunds, and Net Revenue.
-1. Refund Queue Tab (FR10 / UC17):
-   - Lists any citation that was PAID by a user and later REDUCED or
-     WAIVED on appeal by the Security Supervisor.
-   - Click "Process [Amount] Refund" to refund the difference via the
-     payment gateway and mark the citation "refunded".
-2. Transaction Logs Tab:
-   - Audit every payment transaction (Permits, Visitor Passes, Fines).
-   - Click "Refund" on any Paid / Partially Refunded transaction to
-     open the refund modal and process a custom refund amount.
-3. Revenue Breakdown Tab:
-   - Compare revenue across Permits, Visitor Passes, and Fines.
+  - Top KPI Cards: Gross Revenue, Total Refunds, Net Revenue, Paid Count.
+  - "Pending Refunds From Appealed Citations" (UC17): One-click refund.
+  - "Transaction Audit Log": Full history + custom "Refund" modal.
+  - "Download CSV Report (Financial)" button (UC20).
 
 ========================================================================
-SHARED TOOLS (AVAILABLE ANYTIME IN THE TOP NAVBAR)
+SHARED TOOLS (AVAILABLE TO ALL ROLES)
 ========================================================================
 
-1. LIVE AVAILABILITY (FR04 / NFR3 / UC10)
-   - Click "Live Availability" in the top navbar.
-   - Displays total campus spaces, available spaces, utilization %,
-     the NFR1/NFR2/NFR3 SLA bar, and all 3 zone cards with navy-to-gold
-     progress bars.
-   - Auto-syncs timestamp every 1 second (NFR3).
-   - If you set a gate OFFLINE (e.g., Gate G1), its zone card displays
-     an amber "ESTIMATED" badge until the gate returns online (UC10).
+1. GATE CONSOLE (UC08 / UC09 / NFR1 / C5)
+   - Select Gate (G1-G6), Direction (Entry/Exit), Mode (ANPR Plate or QR).
+   - Enter plate/QR (or click sample links) and adjust ANPR Confidence.
+   - Click "Process Gate Check":
+       * Valid + High Conf : Barrier SVG lifts smoothly (-72 deg) in green
+                             with animated car indicator, occupancy updates,
+                             latency displays (< 1500 ms NFR1), and newest
+                             log row highlights briefly.
+       * Denied / Invalid  : Barrier SVG performs locked red shake.
+       * Low Conf / Offline: Amber GUARD pulse & routes to Officer Queue.
+   - Checkbox "Simulate Gate Offline (Manual Guard Mode — Constraint C5)"
+     forces manual guard handling without offline caching.
 
-2. GATE SIMULATOR (UC08 / UC09 / NFR1 / C5)
-   - Click "Gate Simulator" in the top navbar.
-   - Left Panel - ANPR / QR Gate Simulator:
-     * Switch between "ANPR Plate Camera (X2)" and "QR Code Scanner".
-     * Select Gate (G1-G4) and Direction (Entry or Exit).
-     * Use the 1-click "Try sample:" pills (ABC123, UNREG999, STF456,
-       or QR-P1-ACTIVE) and Confidence presets (High 95% / Low 60%).
-     * Click "Simulate Gate Event":
-       - Valid + High Confidence : Barrier arm swings open (-75 deg) in
-         green, zone free spaces update, and "NFR1 Gate SLA (<= 1.5s):
-         X.XX ms PASS" is displayed.
-       - Low Confidence (< 85%)  : Barrier stays closed, signal lamp
-         blinks amber, event is flagged for Officer Tarek's Guard Queue.
-       - Invalid / Unauthorized  : Barrier stays locked red and shakes,
-         event logged as DENIED.
-   - Right Panel - Gates Status (Online / Offline - Constraint C5):
-     * Click "Set Offline" on any gate to simulate a network outage.
-       Subsequent events at that gate automatically route to Manual
-       Guard Review (no offline software cache).
-   - Bottom Panel - Recent Gate Logs:
-     * Displays every gate attempt with Egyptian blue-top license plate
-       chips, confidence %, decision badge, direction, and zone.
+2. NFR & SECURITY MONITOR (NFR1 - NFR6 + UC18 Log)
+   - NFR1: Click "Run Peak Load Benchmark (500 Gate Tx)" -> shows total,
+           avg, p99, max ms and PASS (< 1500 ms).
+   - NFR2: Toggle any of the 6 gates Online/Offline.
+   - NFR3: Event-driven occupancy sync (< 1s, zero background polling).
+   - NFR4/5: Live PCI-DSS zero-card-storage & SSO/RBAC compliance status.
+   - NFR6: Toggle "Mask License Plates" & click "Purge Closed Visitor
+           Records" (Egyptian PDPL Law No. 151 of 2020).
+   - Automated Notifications Log (X6 / UC18): All system Email/SMS entries.
 
-3. AUTOMATED ACCEPTANCE TESTS (Section 10 Verification)
-   - Click "Acceptance Tests" in the top navbar.
-   - Click "Run All Acceptance Tests".
-   - Runs 7 tests (AT-01, AT-02, AT-07, AT-08, AT-09, AT-10, AT-12 & 13)
-     in an isolated sandbox (your live demo data is snapshotted and
-     restored untouched) and displays green PASS cards with Expected vs.
-     Actual results and execution time in ms.
+3. SYSTEM TESTS (ALL 18 SECTION 10 ACCEPTANCE TESTS)
+   - Click "Run All 18 Acceptance Tests".
+   - Runs AT-01 through AT-18 in an isolated localStorage sandbox (live
+     demo data is snapshotted and restored untouched), animates the
+     Pass Rate Progress bar to 100% (18/18), and shows a ruled Pass/Fail
+     table with actual outputs and timing in ms.
 
 ========================================================================
-RECOMMENDED 3-MINUTE LIVE DEMO FLOW (FOR PROJECT DISCUSSION)
+C++17 CONSOLE QUICK MENU REFERENCE (scpms.exe)
 ========================================================================
-1. Login Screen     : Click "Omar Graduated (stu999)" -> show AT-02 denial.
-2. Student (stu101) : Show QR Permit P1 (with 60s window), then go to
-                      Fines & Appeals and submit an appeal on CIT1.
-3. Gate Simulator   : Test ABC123 @ 95% (barrier opens, Z1: 150->149,
-                      NFR1 <= 1.5s PASS), then test ABC123 @ 60%
-                      (flagged for Gate Guard).
-4. Officer (off301) : Open Guard Review Queue -> Approve flagged read.
-5. Supervisor(sup401): Open Pending Appeals -> Reduce CIT1 to 100 EGP
-                      with justification.
-6. Admin (adm501)   : Approve pending vehicle V3 (CAI909) and toggle
-                      Gate G1 Offline -> show ESTIMATED on Live Avail.
-7. Acceptance Tests : Click "Run All Acceptance Tests" -> show 7/7 PASS!
+  Main Menu    : 1 SSO Login | 2 Visitor Login | 3 Gate Entry/Exit |
+                 4 Demo IDs  | 5 Create Account (UC01) |
+                 6 NFR & Compliance Tools (NFR1/2/4/6)
+  Admin Menu   : 1-5 Core Admin | 6 Export Occupancy CSV | 7 NFR Tools
+  Finance Menu : 1-3 Core Finance | 4 Export Financial CSV
 ========================================================================
