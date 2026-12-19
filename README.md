@@ -4,6 +4,18 @@ A clean, readable **C++17** console-based prototype (`scpms.exe`) paired with an
 
 ---
 
+## Team Members
+
+| # | Name | ID |
+|---|---|---|
+| 1 | Youssef Saber Abdelrahim Mohamed | 20255084 |
+| 2 | Adham Ahmed Hamdy Kotb | 20256007 |
+| 3 | Youssef Ahmed Ibrahim Metwally | 20256014 |
+| 4 | Omar Moataz Abdel Moneim Sayed | 20255019 |
+| 5 | Mostafa Gamal Attia Elashkar | 20255034 |
+
+---
+
 ## 1. Feature Parity Summary (`scpms.exe` & `web/scpms.html`)
 
 | Capability | C++17 Console (`scpms.exe`) | Web Portal (`web/scpms.html`) |
