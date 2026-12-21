@@ -24,6 +24,7 @@
         #nfrView;
         #testView;
         #authCtrl;
+        #testSuite;
         #currentUser = null;
         #activeView = "signin";
         #lastRenderMs = 0;
@@ -52,6 +53,7 @@
 
             // 3. Automated Test Suite
             const testSuite = new SCPMS.AcceptanceTestSuite(store);
+            this.#testSuite = testSuite;
 
             // 4. Views
             this.#ui = new SCPMS.UIHelpers(store, normalizer);
@@ -169,6 +171,33 @@
             this.topNavBar.classList.remove("hidden");
         }
 
+        runAutomatedTestReport() {
+            const report = this.#testSuite.runAll();
+            const isAbstract = (Cls) => {
+                try {
+                    new Cls();
+                    return false;
+                } catch (err) {
+                    return true;
+                }
+            };
+            report.oopChecks = {
+                userAbstract: isAbstract(SCPMS.User),
+                accessPassAbstract: isAbstract(SCPMS.AccessPass),
+                iStorageAbstract: isAbstract(SCPMS.IStorage),
+                iPaymentMethodAbstract: isAbstract(SCPMS.IPaymentMethod)
+            };
+
+            const existing = document.getElementById("scpms-test-report");
+            if (existing) existing.remove();
+            const script = document.createElement("script");
+            script.id = "scpms-test-report";
+            script.type = "application/json";
+            script.textContent = JSON.stringify(report);
+            document.body.appendChild(script);
+            return report;
+        }
+
         render() {
             const t0 = performance.now();
             this.#store.refreshPermitExpirations();
@@ -203,5 +232,8 @@
         const app = new SCPMS.App();
         SCPMS.appInstance = app;
         app.render();
+        if (window.location.search.includes("autorun_tests=1") || window.location.hash.includes("autorun_tests=1")) {
+            app.runAutomatedTestReport();
+        }
     });
 })(window.SCPMS = window.SCPMS || {});

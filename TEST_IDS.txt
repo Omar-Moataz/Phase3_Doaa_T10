@@ -104,7 +104,9 @@
 7. HOW TO LAUNCH, BACKUP & TEST
 ------------------------------------------------------------------------
   Open Portal        : Double-click scpms.html (or run: start scpms.html)
-  Automated Tests    : Sign-In header (or adm501) -> System Tests -> Run All 18 Acceptance Tests
+  Web Tests (18/18)  : Sign-In header (or adm501) -> System Tests -> Run All 18 Acceptance Tests
+  Python CLI Tests   : python -m unittest discover -s tests -v
+                       (19 tests: AT-01 to AT-18 + OOP abstraction & zero-CORS check)
   JSON Backup/Restore: Sign in as adm501 -> Export Database JSON / Import Database JSON
   TA Code Trace Map  : Open CODE_TRACE_AND_TA_GUIDE.md
 ========================================================================

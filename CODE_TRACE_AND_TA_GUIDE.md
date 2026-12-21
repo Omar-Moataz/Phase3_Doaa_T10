@@ -76,8 +76,9 @@ Use this guide during the **Phase 3 Software Engineering TA Defense** to trace a
 - `js/view/NfrSecurityView.js` — `NFR & Security` monitor, benchmark UI, gate toggles, PDPL controls, and notification log.
 - `js/view/TestRunnerView.js` — `System Tests` tab displaying live 18/18 results and animated progress bar.
 
-### `js/tests/` & Bootstrap (2 files)
+### `js/tests/`, Python CLI & Bootstrap
 - `js/tests/AcceptanceTestSuite.js` — xUnit-style automated acceptance suite executing `AT-01`–`AT-18` in an isolated sandbox.
+- `tests/test_acceptance.py` — Standard-library Python `unittest` runner executing `AT-01`–`AT-18` plus OOP abstraction & zero-CORS checks via headless Edge/Chrome (`python -m unittest discover -s tests -v`).
 - `js/app.js` — Composition Root (DIP) wiring dependencies on `DOMContentLoaded` and rendering polymorphic role navigation.
 
 ---
@@ -97,4 +98,4 @@ Use this guide during the **Phase 3 Software Engineering TA Defense** to trace a
 | **I — Interface Segregation** | Minimal focused contracts: `js/interfaces/IStorage.js` (persistence only) and `js/interfaces/IPaymentMethod.js` (payments/refunds only). |
 | **D — Dependency Inversion** | `js/app.js` instantiates `LocalStorageStore` and `CardPaymentService` once and injects them into controllers. |
 | **Data Management (5 pts)** | Structured JSON persistence in `localStorage` via `js/storage/LocalStorageStore.js`, plus Admin **Export Database JSON**, **Import Database JSON**, and CSV report downloads (`js/service/ReportExporter.js`). |
-| **Automated Testing (+10 Bonus)** | `js/tests/AcceptanceTestSuite.js` (`setUp()`, `tearDown()`, `assertEqual()`, `assertTrue()`, `runAll()`) runs all 18 tests (`AT-01`–`AT-18`) in an isolated sandbox from the **System Tests** tab. |
+| **Automated Testing (+10 Bonus)** | `js/tests/AcceptanceTestSuite.js` (`setUp()`, `tearDown()`, `assertEqual()`, `assertTrue()`, `runAll()`) runs all 18 tests (`AT-01`–`AT-18`) in the **System Tests** tab, and `tests/test_acceptance.py` runs all 18 tests + OOP/CORS audit via `python -m unittest discover -s tests -v`. |

@@ -99,6 +99,10 @@ Zero local passwords are stored (`NFR5`). Use these IDs directly to sign in:
 ```powershell
 # Launch Offline Cairo University Web Portal:
 start scpms.html
+
+# Run Python unittest Acceptance Suite (19 tests: AT-01–AT-18 + OOP/zero-CORS audit):
+python -m unittest discover -s tests -v
+# (Or if python is not on PATH: C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v)
 ```
 
 1. Open **System Tests** from the Sign-In header (or after signing in as `adm501`).

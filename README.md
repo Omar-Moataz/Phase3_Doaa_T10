@@ -42,6 +42,9 @@ Phase3_Doaa_T10/
 ├── TEST_IDS.txt                  # Quick Notepad-friendly test IDs cheat sheet
 ├── TEST_IDS_AND_DEMO_GUIDE.md    # Detailed demo scenarios & AT-01–AT-18 matrix
 ├── WEBSITE_USER_GUIDE.txt        # Step-by-step portal user guide
+├── tests/                        # Python unittest automated acceptance suite
+│   ├── __init__.py
+│   └── test_acceptance.py        # Runs AT-01–AT-18 + OOP/CORS audit via headless Edge/Chrome
 └── js/                           # 40 modular JS files (strict JSDoc headers, window.SCPMS)
     ├── app.js                    # Composition Root — Dependency Injection (DIP) & boot
     ├── interfaces/               # 2 abstract SOLID contracts (ISP & DIP)
@@ -118,5 +121,12 @@ Phase3_Doaa_T10/
 
 ## 5. Automated & Manual Testing
 
-- **Automated Acceptance Suite (`AT-01`–`AT-18`):** Open `scpms.html` → click **System Tests** in the header (or log in as `adm501`) → click **Run All 18 Acceptance Tests**. All 18 tests run inside an isolated `localStorage` sandbox (`setUp()` / `tearDown()`) without modifying your live demo state.
+- **Automated Acceptance Suite (`AT-01`–`AT-18`):**
+  - **In-Browser:** Open `scpms.html` → click **System Tests** in the header (or log in as `adm501`) → click **Run All 18 Acceptance Tests**. All 18 tests run inside an isolated `localStorage` sandbox (`setUp()` / `tearDown()`) without modifying your live demo state.
+  - **Python CLI (`unittest`):** Run `tests/test_acceptance.py` directly from the project root (zero external Python packages required; launches headless Edge/Chrome against `scpms.html?autorun_tests=1`):
+    ```powershell
+    python -m unittest discover -s tests -v
+    # (Or if python is not on PATH: C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v)
+    ```
+    Executes **19 tests** (`AT-01`–`AT-18` + OOP abstraction & zero-CORS audit).
 - **Manual Testing & JSON Backup:** Follow `TEST_IDS_AND_DEMO_GUIDE.md` and `WEBSITE_USER_GUIDE.txt` to test every role, gate scenario, offline mode, NFR1 500-tx benchmark, PDPL purge, CSV reports, and JSON backup/restore.

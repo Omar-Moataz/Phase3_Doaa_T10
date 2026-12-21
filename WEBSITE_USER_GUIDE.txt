@@ -93,4 +93,8 @@ EVALUATION & SYSTEM TOOLS (SIGN-IN HEADER / ADMIN; GATE CONSOLE ALSO OFFICER)
    visitors (NFR6), and inspect X6 notification log (UC18).
 3. SYSTEM TESTS: Click "Run All 18 Acceptance Tests" to execute AT-01–AT-18
    in an isolated sandbox (live data preserved) and confirm 18/18 PASS.
+4. PYTHON CLI TESTS (tests/test_acceptance.py):
+   Run: python -m unittest discover -s tests -v
+   (Zero external Python packages; runs all 18 tests + OOP/zero-CORS check
+    against scpms.html using headless Microsoft Edge/Chrome.)
 ========================================================================
