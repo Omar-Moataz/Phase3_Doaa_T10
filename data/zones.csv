@@ -1,4 +1,0 @@
-zoneId,zoneName,totalCapacity,currentOccupancy,isFacultyOnly
-Z1,Main Student Lot,200,50,0
-Z2,Faculty Lot,100,20,1
-Z3,Visitor East Lot,80,10,0

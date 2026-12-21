@@ -1,18 +1,14 @@
-# Python bytecode & cache
-__pycache__/
-*.pyc
-*.pyo
-
-# C++ object & intermediate build files
-*.o
-*.obj
-*.d
-
-# OS & editor temporary files
+# OS artifacts
 .DS_Store
 Thumbs.db
 desktop.ini
-*.tmp
-*.log
+
+# Editor / IDE settings
 .vscode/
 .idea/
+*.swp
+*.swo
+*~
+
+# Temporary logs
+*.log

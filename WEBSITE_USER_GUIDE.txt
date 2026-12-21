@@ -1,23 +1,17 @@
 ========================================================================
    CAIRO UNIVERSITY (FCAI) - SCPMS COMPLETE USER GUIDE
-   Redesigned Institutional Web Portal (web/scpms.html) & C++ Console
+   100% Web-Only Modular Institutional Portal (scpms.html)
 ========================================================================
 
 HOW TO OPEN & RUN
 ------------------------------------------------------------------------
-  Web Portal (100% Offline — no server or Node.js required):
-    - Double-click "web\scpms.html"  (or run: start web\scpms.html)
-    - Uses Deep Heritage Green (#14452F) & Academic Gold (#B8902E) theme,
-      warm paper canvas (#FAF9F6), rounded flat cards, and lightweight
-      event-driven animations (0% idle CPU/GPU).
-    - All actions persist in browser storage. Click "Reset Demo" in the
-      top-right green header anytime to restore default seeded data.
-
-  C++17 Console App & Automated Tests:
-    - Compile : .\build.bat
-    - Run CLI : .\scpms.exe
-    - Python  : C:\msys64\mingw64\bin\python.exe -m unittest discover -s tests -v
-                (Or: python -m unittest discover -s tests -v)
+  - Double-click "scpms.html" in the project root (or run: start scpms.html).
+  - 100% Offline — zero server, zero compiler, zero Node.js required.
+  - All actions persist as structured JSON in browser localStorage.
+  - Click "Reset Demo" in the top-right green header anytime to restore
+    default Phase 3 seeded data.
+  - Admins (adm501) can also click "Export Database JSON" and
+    "Import Database JSON" for local file backup/restore.
 
 ========================================================================
 SIGN-IN SCREEN (UC01 / FR01 / NFR5)
@@ -27,19 +21,16 @@ Left Panel — "Sign in to Campus Parking":
   - "Visitor One-Time Link" tab: Enter a single-use token (VIS-TOKEN-01).
                                  Reusing or entering EXPIRED-999 is blocked (AT-03).
   - "+ Create a new account"   : Opens modal to register a brand-new account
-                                 for ANY of the 7 roles (Student, Staff, Visitor
-                                 with auto-generated single-use token, Officer,
-                                 Supervisor, Admin, or Finance Staff).
+                                 for ANY of the 7 roles.
 
 Right Panel — "Demo Accounts (Phase 3 Evaluation)":
   - Click any blue "Fill" link (stu101, stf201, off301, sup401, adm501,
     fin601, stu999, VIS-TOKEN-01) to auto-fill the Sign-In box.
 
 ========================================================================
-TOP HORIZONTAL NAVIGATION BAR (ROLE-ADAPTIVE)
+TOP HORIZONTAL NAVIGATION BAR (STRICT RBAC — NFR4)
 ========================================================================
-  After signing in, the white bar directly beneath the green header shows
-  strictly the tabs permitted for your role (RBAC — NFR4):
+  Each User subclass returns its own permitted tabs polymorphically:
     - Student         : Overview | Vehicles & Permits | Citations & Appeals
     - Staff           : Overview | Vehicles & Permits | Visitor Passes | Citations & Appeals
     - Visitor         : Overview | Visitor Passes | Citations & Appeals
@@ -48,148 +39,58 @@ TOP HORIZONTAL NAVIGATION BAR (ROLE-ADAPTIVE)
     - Admin (adm501)  : Admin & Policies | Lot Availability | Gate Console |
                         NFR & Security | System Tests
     - Finance Staff   : Finance & Refunds | Lot Availability
+
   Evaluation Tools (Gate Console, NFR & Security, System Tests) are also
   accessible directly from the Sign-In header prior to login.
 
 ========================================================================
-ROLE 1: STUDENT (Ahmed Ali — SSO: stu101)
+ROLE WALKTHROUGHS
 ========================================================================
-1. Overview Tab:
-   - "Campus Parking Lots - Live Availability": All 6 lots (Lot A - Lot F)
-     with thin 4px color-coded fill bars (green Open, amber Limited/Faculty,
-     red Full) and tinted status pills (Open, Faculty Only, Staff Only, Visitor).
-   - "Registered Vehicles": Shows Vehicle ID, Plate, Make & Model, Type,
-     and Approval Status, plus "+ Register Vehicle".
-   - "Active Permit" card (ivory-gold header band): Permit P1 (ABC123),
-     emerald "Active / Verified" pill, inline SVG QR code, and links to
-     "Download QR Code", "Print Permit Copy", "Renew permit", and
-     "Update contact info".
-   - "Fines & Violations" card (rose border when unpaid fines exist):
-     Shows CIT1 (200.00 EGP Unpaid) with "View or appeal" link.
-   - "Recent Access Logs": Recent gate events for your vehicles.
+1. STUDENT (Ahmed Ali — stu101):
+   - Overview: 6 parking lots, registered vehicles (Title Case badges),
+     Active Permit P1 QR (Download/Print/Renew), Fines card (CIT1),
+     and private Recent Access Logs (empty for new users with 0 plates).
+   - Vehicles & Permits: Register vehicles (Arabic/Latin normalization),
+     resubmit rejected vehicles, apply for permits (with decline toggle).
+   - Citations & Appeals: Pay unpaid fines or submit appeals (duplicates blocked).
 
-2. Vehicles & Permits Tab:
-   - Register a Vehicle (UC02): Enter License Plate (supports Arabic &
-     Latin normalization, e.g., "س ص ١٢٣" or "CAI-450"), Type, and
-     Make & Model, then click "Submit for Approval".
-   - Rejected vehicles show a "Resubmit" button; approved vehicles show
-     an "Update" button (resets status to "pending" for Admin re-review).
-   - Apply for Parking Permit (UC04/UC05/UC16): Select an approved vehicle
-     and tier (Semester 500 / Annual 900 / Faculty 700 EGP Staff-Only).
-     Optional checkbox simulates a declined payment (stays in "pending
-     payment" so you can click "Retry Pay" or "Cancel").
+2. INACTIVE STUDENT (Omar Graduated — stu999):
+   - Sign-in blocked with "Access DENIED ... INACTIVE" banner (AT-02).
 
-3. Citations & Appeals Tab (UC12-UC14, UC18):
-   - Pay unpaid CIT1 via hosted PCI-DSS checkout (zero card storage), or
-     click "Submit Appeal" (duplicate appeals are blocked — AT-12).
-   - View your personal X6 notifications log at the bottom.
+3. FACULTY / STAFF HOST (Dr. Mona Hassan — stf201):
+   - Renew expired Faculty Permit P2 (STF456).
+   - Sponsor external guests in "Visitor Passes" tab (UC07).
 
-========================================================================
-ROLE 2: INACTIVE STUDENT (Omar Graduated — SSO: stu999)
-========================================================================
-  - Fill & sign in with "stu999".
-  - Login is blocked with an "Access DENIED ... INACTIVE" banner (AT-02).
+4. EXTERNAL VISITOR (Khaled Guest — VIS-TOKEN-01):
+   - Single-use token consumed on login (reuse rejected — AT-03).
+   - Request paid temporary visitor pass in "Visitor Passes" tab (UC06).
 
-========================================================================
-ROLE 3: FACULTY / STAFF HOST (Dr. Mona Hassan — SSO: stf201)
-========================================================================
-  - Includes all Student features plus:
-    1. Renew expired Faculty Permit P2 (STF456) in "Vehicles & Permits".
-    2. Eligible for "Faculty" tier permits (grants access to Lot B / G3).
-    3. "Visitor Passes" tab (UC07): Pre-register & sponsor external guests
-       ("Fill sample guest (VIS-777)" -> "Approve & Issue Visitor Pass").
+5. ENFORCEMENT OFFICER / GATE GUARD (Officer Tarek — off301):
+   - Approve/Deny flagged low-confidence or offline gate reads (UC09).
+   - License plate lookup (FR07) & Issue citation with mandatory photo (UC11).
 
-========================================================================
-ROLE 4: EXTERNAL VISITOR (Khaled Guest — Token: VIS-TOKEN-01)
-========================================================================
-  - Sign in via the "Visitor One-Time Link" tab (token is consumed on use
-    so reusing it is blocked per AT-03; create a new Visitor or click
-    "Reset Demo" if needed).
-  - "Visitor Passes" tab (UC06): Request a temporary paid pass (GST-200 /
-    VIS-505, 50 EGP/day) and view your digital QR pass card.
-  - "Citations & Appeals" tab: View, pay, or appeal fines on guest plates.
+6. SECURITY SUPERVISOR (Supervisor Hany — sup401):
+   - Adjudicate pending appeals (Uphold / Reduce / Waive) with mandatory
+     written justification (UC15).
 
-========================================================================
-ROLE 5: ENFORCEMENT OFFICER / GATE GUARD (Officer Tarek — SSO: off301)
-========================================================================
-  - "Manual Gate Guard Review Queue" (UC09): Approve & Open or Deny any
-    low-confidence (< 85%) or offline gate events flagged from Gate Console.
-  - "License Plate Lookup" (FR07): Check ABC123 or UNREG999 against any lot.
-  - "Issue Digital Citation" (UC11): Requires mandatory photographic
-    evidence reference (sample link: photo_violation_evidence.jpg).
-  - "Issued Citations Register": Full table of campus citations.
+7. PARKING ADMINISTRATOR (Admin Sara — adm501):
+   - Review/Approve/Reject pending vehicles (e.g., V3 / CAI909).
+   - Configure fees, fine rate, ANPR threshold (UC19), capacities & counters (UC10).
+   - Toggle member SIS/HR Active/Inactive status (X5 / NFR5).
+   - Download Occupancy CSV (UC20), Export Database JSON, Import Database JSON.
 
-========================================================================
-ROLE 6: SECURITY SUPERVISOR (Supervisor Hany — SSO: sup401)
-========================================================================
-  - "Pending Appeals Queue" (UC15): Choose Uphold, Reduce (enter lower
-    EGP amount), or Waive (0 EGP) with a mandatory written justification.
-    If the citation was already paid, reducing/waiving queues a Finance
-    Staff refund automatically (UC17).
-  - "Resolved Appeals": Full audit history of completed decisions.
-
-========================================================================
-ROLE 7: PARKING ADMINISTRATOR (Admin Sara — SSO: adm501)
-========================================================================
-  - "Vehicle Registration Approvals" (UC03): Open Review -> Approve or
-    Reject (with mandatory reason) pending vehicles (e.g., V3 / CAI909).
-  - "Configure Parking Policies" (UC19): Edit permit fees, visitor fee,
-    default fine rate, and ANPR threshold (%) across all 6 gates.
-  - "Zone Capacities & Counter Status" (UC10): Update capacities (cannot
-    go below current occupancy) and toggle any zone counter Online /
-    Estimated.
-  - "University SIS/HR Membership Simulator" (X5 / NFR5): Toggle any
-    member Active / Inactive (deactivating revokes active permits).
-  - "Download CSV Report (Occupancy)" button (UC20).
-
-========================================================================
-ROLE 8: FINANCE STAFF (Nadia Finance — SSO: fin601)
-========================================================================
-  - Top KPI Cards: Gross Revenue, Total Refunds, Net Revenue, Paid Count.
-  - "Pending Refunds From Appealed Citations" (UC17): One-click refund.
-  - "Transaction Audit Log": Full history + custom "Refund" modal.
-  - "Download CSV Report (Financial)" button (UC20).
+8. FINANCE STAFF (Nadia Finance — fin601):
+   - View revenue KPIs, process refunds on appealed paid citations (UC17),
+     and download Financial CSV report (UC20).
 
 ========================================================================
 EVALUATION & SYSTEM TOOLS (SIGN-IN HEADER / ADMIN; GATE CONSOLE ALSO OFFICER)
 ========================================================================
-
-1. GATE CONSOLE (UC08 / UC09 / NFR1 / C5)
-   - Select Gate (G1-G6), Direction (Entry/Exit), Mode (ANPR Plate or QR).
-   - Enter plate/QR (or click sample links) and adjust ANPR Confidence.
-   - Click "Process Gate Check":
-       * Valid + High Conf : Barrier SVG lifts smoothly (-72 deg) in green
-                             with animated car indicator, occupancy updates,
-                             latency displays (< 1500 ms NFR1), and newest
-                             log row highlights briefly.
-       * Denied / Invalid  : Barrier SVG performs locked red shake.
-       * Low Conf / Offline: Amber GUARD pulse & routes to Officer Queue.
-   - Checkbox "Simulate Gate Offline (Manual Guard Mode — Constraint C5)"
-     forces manual guard handling without offline caching.
-
-2. NFR & SECURITY MONITOR (NFR1 - NFR6 + UC18 Log)
-   - NFR1: Click "Run Peak Load Benchmark (500 Gate Tx)" -> shows total,
-           avg, p99, max ms and PASS (< 1500 ms).
-   - NFR2: Toggle any of the 6 gates Online/Offline.
-   - NFR3: Event-driven occupancy sync (< 1s, zero background polling).
-   - NFR4/5: Live PCI-DSS zero-card-storage & SSO/RBAC compliance status.
-   - NFR6: Toggle "Mask License Plates" & click "Purge Closed Visitor
-           Records" (Egyptian PDPL Law No. 151 of 2020).
-   - Automated Notifications Log (X6 / UC18): All system Email/SMS entries.
-
-3. SYSTEM TESTS (ALL 18 SECTION 10 ACCEPTANCE TESTS)
-   - Click "Run All 18 Acceptance Tests".
-   - Runs AT-01 through AT-18 in an isolated localStorage sandbox (live
-     demo data is snapshotted and restored untouched), animates the
-     Pass Rate Progress bar to 100% (18/18), and shows a ruled Pass/Fail
-     table with actual outputs and timing in ms.
-
-========================================================================
-C++17 CONSOLE QUICK MENU REFERENCE (scpms.exe)
-========================================================================
-  Main Menu    : 1 SSO Login | 2 Visitor Login | 3 Gate Entry/Exit |
-                 4 Demo IDs  | 5 Create Account (UC01) |
-                 6 NFR & Compliance Tools (NFR1/2/4/6)
-  Admin Menu   : 1-5 Core Admin | 6 Export Occupancy CSV | 7 NFR Tools
-  Finance Menu : 1-3 Core Finance | 4 Export Financial CSV
+1. GATE CONSOLE: Test G1-G6, Entry/Exit, ANPR/QR, low confidence (60%),
+   and offline manual guard fallback (C5) with 2D barrier SVG animation.
+2. NFR & SECURITY: Run 500-tx benchmark (NFR1), toggle gates offline (NFR2),
+   verify PCI-DSS/RBAC audit (NFR4/NFR5), mask plates & purge closed
+   visitors (NFR6), and inspect X6 notification log (UC18).
+3. SYSTEM TESTS: Click "Run All 18 Acceptance Tests" to execute AT-01–AT-18
+   in an isolated sandbox (live data preserved) and confirm 18/18 PASS.
 ========================================================================
